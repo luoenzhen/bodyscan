@@ -260,6 +260,7 @@ function organPanel(o) {
   guide(o.n, L(o.job), `organ/${o.id}`, null, null,
     h('section.warn', h('h2', _('Get checked if you notice', '出现这些情况要检查')), ul(o.warn)), h('article', h('p.num', h('b', o.num[0]), ' ', L(o.num[1])), factSheet('organ', o),
     sec(_('What harms it', '什么会伤害它'), ul(o.harm)), sec(_('Look after it', '怎么保养'), ul(o.care, '.ticks')), sources(o.src),
+    o.id === 'nerves' ? h('p.fine', _('Every nerve shown follows the Z-Anatomy atlas. The atlas has no phrenic, splanchnic, greater occipital or inferior gluteal nerve, so they are not drawn.', '图中每条神经都按 Z-Anatomy 图谱绘制。图谱里没有膈神经、内脏神经、枕大神经和臀下神经，所以没有画出。')) : o.id === 'arteries' ? h('p.fine', _('Named vessels follow the Z-Anatomy atlas. The finest twigs are drawn for illustration.', '有名称的血管按 Z-Anatomy 图谱绘制，最细的分支为示意。')) : null,
     h('p.fine', _('General information, not a diagnosis.', '仅供一般参考，不能代替诊断。'))));
 }
 function bonePanel(b) {

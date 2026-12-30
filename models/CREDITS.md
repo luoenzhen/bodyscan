@@ -9,7 +9,7 @@
 - glTF export of Z-Anatomy: https://github.com/nqwrc/3d-anatomy
 - Skin surface: MakeHuman base mesh, CC0 - https://github.com/makehumancommunity/makehuman
 
-Changes made: vessels and nerves reduced to centre lines, redrawn as tubes and extended with rule-made fine branches; structures grouped, simplified and recoloured; muscle fibre directions and shading baked in; the MakeHuman mesh posed and fitted over the anatomy; skin painted from scratch; face shaped for Bodyscan.
+Changes made: vessels and nerves reduced to centre lines and redrawn as tubes; vessels extended with rule-made fine branches (nerves are not); structures grouped, simplified and recoloured; muscle fibre directions and shading baked in; the MakeHuman mesh posed and fitted over the anatomy; skin painted from scratch; face shaped for Bodyscan.
 
 Attachments, nerves, sizes and other anatomical facts in js/data/gray-muscles.js and js/data/gray-body.js are reworded from Gray's Anatomy of the Human Body, 20th US edition (1918, public domain), read at https://theodora.com/anatomy/index.html and put into present-day terms. No text or plates from later editions are used.
 
