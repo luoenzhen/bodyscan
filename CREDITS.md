@@ -11,6 +11,10 @@
 
 Changes made: vessels and nerves reduced to centre lines, redrawn as tubes and extended with rule-made fine branches; structures grouped, simplified and recoloured; muscle fibre directions and shading baked in; the MakeHuman mesh posed and fitted over the anatomy; skin painted from scratch; face shaped for Bodyscan.
 
+Attachments, nerves, sizes and other anatomical facts in js/data/gray-muscles.js and js/data/gray-body.js are reworded from Gray's Anatomy of the Human Body, 20th US edition (1918, public domain), read at https://theodora.com/anatomy/index.html and put into present-day terms. No text or plates from later editions are used.
+
+Head: the sides of the skull and the soft tissue over them were brought in by 6 mm on every layer alike; the face shape was solved from measured proportions (tools/model/solve_face.py, warp_face.py).
+
 Two Z-Anatomy parts carry non-commercial terms and are **not** used here: the inner ear (University of Dundee) and the kidney (lissiecowley). The kidneys in this model were made for Bodyscan.
 
 ## Software and fonts

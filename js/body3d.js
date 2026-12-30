@@ -1,14 +1,14 @@
 // The 3D body: layered anatomy, a movable scan window, picking and camera.
 import * as T from '../vendor/three-lite.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
-import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen, setDoll, setClock, setPx, glass } from './tissue.js';
+import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen, setDoll, setClock, setPx, glass, BLUE } from './tissue.js';
 
 const HOT = new T.Color('#e0301c');
 const MUTE = { light: new T.Color('#8d8781'), dark: new T.Color('#6d6862') };
 const CAGE = ['ribs', 'sternum', 'clavicle', 'scapula'];
 const FULL = [-0.1, 1.85];
 // Muscles that must turn to glass before a deeper one can be seen.
-const COVER = { abs: ['obliques'], midback: ['traps'], rotator: ['traps', 'shoulders'], lowerback: ['lats', 'traps', 'midback', 'obliques'], hipflexors: ['abs', 'obliques', 'adductors'], pelvicfloor: '*', obliques: ['lats'] };
+const COVER = { jawmuscles: ['face'], ribmuscles: ['chest', 'obliques', 'lats'], throat: ['neck'], abs: ['obliques'], midback: ['traps'], rotator: ['traps', 'shoulders'], lowerback: ['lats', 'traps', 'midback', 'obliques'], hipflexors: ['abs', 'obliques', 'adductors'], pelvicfloor: '*', obliques: ['lats'] };
 const AMBER = new T.Color('#e79a26');
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return ((h >>> 0) % 1000) / 1000; };
@@ -153,11 +153,13 @@ export class Body3D {
 
   // ---------- state ----------
   setTheme(dark) { this.dark = dark; this.scene.environmentIntensity = 0.95; this.floor.material.opacity = 0.5; this.apply(); }
-  setTone(i) { setTone(i); this.poke(); }
+  setTone(i) { setTone(i); this.blue = i === BLUE; this.#lights(); this.poke(); }
+  // The blue figure is lit from the viewer's right, with its outline drawn by the shader; natural skin and bronze keep the studio lights.
+  #lights() { const clay = this.blue && this.mode !== 'tcm'; this.clay = clay; this.key.color.set(clay ? '#ffffff' : '#fff0e0'); this.key.intensity = clay ? 3.6 : 3.3; this.key.shadow.normalBias = clay ? 0.008 : 0.0035; }
   setMode(mode, { window: win } = {}) {
     this.mode = mode; this.sel = null;
-    setOpen(mode === 'open'); setDoll(mode === 'tcm');
-    const need = { tcm: ['skin'], open: ['skin', 'organ', 'vessel', 'bone', 'nerve'], vessels: ['skin', 'vessel', 'bone', 'organ'], nerves: ['skin', 'nerve', 'bone', 'organ'], pain: ['skin', 'muscle', 'bone'], muscles: ['skin', 'muscle', 'bone'], organs: ['skin', 'organ', 'bone'], bones: ['skin', 'bone'] }[mode];
+    setOpen(mode === 'open'); setDoll(mode === 'tcm'); this.#lights();
+    const need = { tcm: ['skin'], open: ['skin', 'organ', 'vessel', 'bone', 'nerve'], vessels: ['skin', 'vessel', 'bone', 'organ'], nerves: ['skin', 'nerve', 'bone', 'organ'], pain: ['skin', 'muscle', 'bone'], muscles: ['skin', 'muscle', 'bone', 'organ'], organs: ['skin', 'organ', 'bone'], bones: ['skin', 'bone', 'organ'] }[mode];
     need.forEach((n) => this.load(n).catch((e) => this.on.error?.(e)));
     this.setBand(...(win || (mode === 'pain' ? [1.1, 1.42] : FULL)), mode === 'open' || mode === 'tcm');
     this.apply();
@@ -178,10 +180,16 @@ export class Body3D {
     const hasKeys = key.size > 0, organKey = (sel?.keys || []).some((k) => k.layer === 'organ');
     const base = { tcm: {}, open: { organ: 1, vessel: 1, bone: 1, nerve: 1 }, vessels: { vessel: 1, bone: 1, organ: 1 }, nerves: { nerve: 1, bone: 1, organ: 1 }, pain: { muscle: 1, bone: 1 }, muscles: { muscle: 1, bone: 1 }, organs: { organ: 1, bone: 1 }, bones: { bone: 1 } }[mode];
     for (const [name, layer] of Object.entries(L)) {
-      const wanted = name === 'skin' || base[name] || this.extra.has(name) || [...on, ...key].some((x) => x.startsWith(name + '/'));
+      const face = name === 'organ' && (mode === 'muscles' || mode === 'bones') && !this.extra.has(name) && ![...on, ...key].some((x) => x.startsWith('organ/')); // teeth in the skull, eyes in the muscle figure
+      const wanted = face || name === 'skin' || base[name] || this.extra.has(name) || [...on, ...key].some((x) => x.startsWith(name + '/'));
       layer.group.visible = !!wanted;
       if (!wanted) continue;
       for (const [g, mesh] of Object.entries(layer.parts)) {
+        if (name === 'organ' && (g === 'teeth' || g === 'eyes')) { // without gums on the bare skull, and with the iris uncovered
+          const u = mesh.userData; if (!u.full) { u.full = mesh.geometry.index; const b = u.full.array.slice(); for (const p of u.parts) if (/^(Gingiva|Cornea)$/.test(p.name)) b.fill(b[0], p.t0 * 3, (p.t0 + p.tn) * 3); u.cut = new T.BufferAttribute(b, 1); }
+          const want = face ? u.cut : u.full; if (mesh.geometry.index !== want) mesh.geometry.setIndex(want);
+        }
+        if (face) { this.#look(mesh, { show: g === 'teeth' || (g === 'eyes' && mode === 'muscles') }); mesh.userData.key = false; continue; }
         if (g.startsWith('fine') && !(mode === 'vessels' || mode === 'nerves' || (mode === 'organs' && on.has(name + '/' + g)))) { this.#look(mesh, { show: false }); continue; }
         if (name === 'vessel' || name === 'nerve') { // rib vessels and nerves would cross the open chest
           const u = mesh.userData, hide = mode === 'open'; if (!u.full) { u.full = mesh.geometry.index; const a = u.full.array.slice(); for (const p of u.parts) if (/ntercostal|nternal thoracic|pectoral|Pectoral|ateral thoracic|epigastric|usculophrenic|phrenic|ubcostal|Lumbar|lumbar/.test(p.name)) a.fill(a[0], p.t0 * 3, (p.t0 + p.tn) * 3); u.cut = new T.BufferAttribute(a, 1); }
@@ -197,6 +205,7 @@ export class Body3D {
           else this.#look(mesh, { op: 0.5 });
           continue;
         }
+        if (this.spot?.re && name === this.spot.layer && name !== 'skin') { const mine = g === this.spot.group; this.#look(mesh, name === 'muscle' ? { op: mine ? 0.22 : 0.09, mix: 0.6, to: mute } : { show: g !== 'lymph', op: mine ? 0.35 : 0.14, mix: 0.4, to: mute }); continue; }
         if (on.size) {
           const deep = [...on].flatMap((x) => COVER[x.split('/')[1]] || []);
           if (on.has(id)) this.#look(mesh, { mix: name === 'bone' ? 0.45 : g === 'lymph' ? 0.7 : 0, to: name === 'bone' ? AMBER : HOT, lift: name === 'muscle' ? 0.22 : 0.08 });
@@ -313,8 +322,8 @@ export class Body3D {
     this.camera.position.set(c.x + Math.sin(c.yaw) * cp * c.dist, c.y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(c.yaw) * cp * c.dist);
     this.camera.lookAt(c.x, c.y, c.z); this.camera.updateMatrixWorld();
     // Key light rides over the viewer's left shoulder; the rim light stays behind.
-    const ly = c.yaw - 0.62, tgt = this.key.target.position.set(0, 0.86, 0);
-    this.key.position.set(Math.sin(ly) * 2.5, 0, Math.cos(ly) * 2.5).add(tgt).setY(3.9); this.key.target.updateMatrixWorld();
+    const ly = c.yaw + (this.clay ? 0.85 : -0.62), tgt = this.key.target.position.set(0, 0.86, 0);
+    this.key.position.set(Math.sin(ly) * 2.5, 0, Math.cos(ly) * 2.5).add(tgt).setY(this.clay ? 3.3 : 3.9); this.key.target.updateMatrixWorld();
     this.rim.position.set(-Math.sin(c.yaw - 0.75) * 3, 2.3, -Math.cos(c.yaw - 0.75) * 3); this.rim.target.position.set(0, 1, 0); this.rim.target.updateMatrixWorld(); this.rim2.position.set(-Math.sin(c.yaw + 0.85) * 3, 2.6, -Math.cos(c.yaw + 0.85) * 3); this.rim2.target.position.set(0, 1, 0); this.rim2.target.updateMatrixWorld();
     setBandUniform(lo, hi); this.floor.visible = c.dist > 2.2 && !this.dimmed; setPx((2 * Math.tan((13 * Math.PI) / 180)) / this.hgt); if (this.alive) { setClock(t / 1000 % 3600); this.#beat(t / 1000); }
     const busy = moving || this.drag || this.alive;
@@ -334,32 +343,60 @@ export class Body3D {
   sweep() { if (this.reduce) return; const goal = [...this.bandTo], h = goal[1] - goal[0]; this.band = [1.74, 1.74 + h]; this.poke(); }
 
   // ---------- picking ----------
-  pick(px, py) {
+  // A tap that lands in a gap still finds the nearest structure within a fingertip.
+  pick(px, py, touch) {
+    const first = this.#cast(px, py); if (first) return first;
+    for (const r of touch ? [6, 12, 18] : [4, 8]) { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, h = this.#cast(px + r * Math.cos(a), py + r * Math.sin(a)); if (h && h.layer !== 'skin') return h; } }
+    return null;
+  }
+  // Triangles are grouped in blocks of 128 with a bounding box, so a tap only tests the few blocks the ray crosses.
+  #shoot(list) {
+    const r = this.ray.ray, o = [r.origin.x, r.origin.y, r.origin.z], v = [r.direction.x, r.direction.y, r.direction.z].map((x) => x || 1e-12), out = [], A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), P = new T.Vector3();
+    const miss = (b, k) => { let t0 = 0, t1 = 1e9; for (let i = 0; i < 3; i++) { const p = (b[k + i] - o[i]) / v[i], q = (b[k + 3 + i] - o[i]) / v[i]; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } return t0 > t1; };
+    for (const m of list) {
+      if (m.userData.group.startsWith('fine')) continue;
+      const pos = m.geometry.attributes.position.array, idx = m.geometry.index.array, n = idx.length / 3;
+      const bx = (m.userData.blocks ??= (() => { const f = (m.userData.full || m.geometry.index).array, K = Math.ceil(n / 128), b = new Float32Array(K * 6 + 6); b.fill(9); for (let k = 0; k <= K; k++) for (let i = 3; i < 6; i++) b[k * 6 + i] = -9; for (let i = 0; i < f.length; i++) { const k = Math.floor(i / 384) * 6; for (let a = 0; a < 3; a++) { const x = pos[f[i] * 3 + a]; for (const q of [k, K * 6]) { if (x < b[q + a]) b[q + a] = x; if (x > b[q + 3 + a]) b[q + 3 + a] = x; } } } return b; })());
+      const K = bx.length / 6 - 1; if (miss(bx, K * 6)) continue;
+      for (let k = 0; k < K; k++) {
+        if (miss(bx, k * 6)) continue;
+        for (let f = k * 128; f < Math.min(n, k * 128 + 128); f++) {
+          const a = idx[f * 3], b = idx[f * 3 + 1], c = idx[f * 3 + 2]; if (a === b || b === c) continue;
+          A.fromArray(pos, a * 3); B.fromArray(pos, b * 3); C.fromArray(pos, c * 3);
+          if (r.intersectTriangle(A, B, C, false, P)) { const p = P.clone(); B.sub(A); C.sub(A); out.push({ object: m, faceIndex: f, point: p, distance: p.distanceTo(r.origin), nz: B.cross(C).normalize().z }); }
+        }
+      }
+    }
+    return out.sort((a, b) => a.distance - b.distance);
+  }
+  // Everything under the pointer, front to back. Solid structures win over faded ones, but faded ones can be picked as well.
+  #cast(px, py) {
     this.ray.setFromCamera(new T.Vector2((px / this.w) * 2 - 1, 1 - (py / this.hgt) * 2), this.camera);
-    const list = [];
-    for (const l of Object.values(this.layers)) if (l.group.visible) for (const m of l.group.children) if (m.visible && (m.material.opacity > 0.5 || m.userData.key)) list.push(m);
-    const [lo, hi] = this.band;
-    for (const h of this.ray.intersectObjects(list, false)) {
-      const { layer, group, parts } = h.object.userData, inside = h.point.y > lo && h.point.y < hi;
-      if (layer === 'skin' && this.mode === 'open' && isOpen(h.point, h.face.normal.z)) continue;
+    const list = [], [lo, hi] = this.band, all = [];
+    for (const l of Object.values(this.layers)) if (l.group.visible) for (const m of l.group.children) if (m.visible) list.push(m);
+    for (const h of this.#shoot(list)) {
+      const { layer, group, parts, key } = h.object.userData, inside = h.point.y > lo && h.point.y < hi;
+      if (layer === 'skin' && this.mode === 'open' && isOpen(h.point, h.nz)) continue;
       if (layer === 'skin' ? inside && h.object.material.clippingPlanes.length : !inside && this.mode !== 'tcm') continue;
       const f = h.faceIndex, part = parts.find((p) => f >= p.t0 && f < p.t0 + p.tn) || parts[0];
-      return { layer, group, part, point: h.point };
+      if (!all.some((x) => x.part === part)) all.push({ layer, group, part, point: h.point, solid: h.object.material.opacity > 0.5 || !!key });
+      if (layer === 'skin') break;
     }
-    return null;
+    if (!all.length) return null;
+    const top = all.find((x) => x.solid) || all[0]; return { ...top, all: top.layer === 'skin' ? [top] : [top, ...all.filter((x) => x !== top && x.layer !== 'skin')] };
   }
 
   #input() {
     const c = this.canvas, P = new Map(); let moved = 0, pinch = 0, mid = null, downAt = 0;
     const at = (e) => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-    c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); this.drag = true; P.set(e.pointerId, at(e)); moved = P.size > 1 ? 99 : 0; pinch = 0; mid = null; downAt = performance.now(); });
+    c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); this.drag = true; P.set(e.pointerId, at(e)); moved = P.size > 1 ? 99 : 0; pinch = 0; mid = null; downAt = e.timeStamp; });
     c.addEventListener('pointermove', (e) => {
       const p = at(e), q = P.get(e.pointerId);
       if (!q) { if (e.pointerType === 'mouse' && this.on.hover) { clearTimeout(this.ht); this.ht = setTimeout(() => this.on.hover(this.pick(...p), p), 40); } return; }
       const dx = p[0] - q[0], dy = p[1] - q[1]; moved += Math.abs(dx) + Math.abs(dy); P.set(e.pointerId, p);
       const scale = (this.cam.dist * Math.tan((13 * Math.PI) / 180) * 2) / this.hgt;
       if (P.size === 1) {
-        if (moved < 4) return;
+        if (moved < (e.pointerType === 'mouse' ? 4 : 9)) return;
         if (e.shiftKey || e.buttons === 4 || e.buttons === 2) this.#pan(dx, dy, scale);
         else { this.to.yaw -= dx * 0.0075; this.to.pitch = clamp(this.to.pitch + dy * 0.004, -0.7, 0.9); this.cam.yaw = this.to.yaw; this.cam.pitch = this.to.pitch; }
       } else if (P.size === 2) {
@@ -371,7 +408,7 @@ export class Body3D {
     });
     const up = (e) => {
       const p = P.get(e.pointerId); P.delete(e.pointerId); pinch = 0; mid = null; this.drag = P.size > 0; this.poke();
-      if (p && e.type === 'pointerup' && moved < 7 && performance.now() - downAt < 600) this.on.pick?.(this.pick(...p), p);
+      if (p && e.type === 'pointerup' && moved < (e.pointerType === 'mouse' ? 7 : 14) && e.timeStamp - downAt < 1200) this.on.pick?.(this.pick(...p, e.pointerType !== 'mouse'), p);
       if (moved >= 7) this.#marks();
     };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);

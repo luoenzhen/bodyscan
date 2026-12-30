@@ -51,7 +51,7 @@ export function movePage(preset) {
   let kit = 'none', time = 20, seed = 0;
   const out = h('div.plan');
   const chips = h('div.chips', { role: 'group', 'aria-label': _('Muscles', '肌肉') });
-  const drawChips = () => put(chips, ...MUSCLES.map((m) => h('button.chip', { type: 'button', 'aria-pressed': String(picked.has(m.id)), onclick: () => { picked.has(m.id) ? picked.delete(m.id) : picked.add(m.id); drawChips(); plan(); } }, L(m.n))));
+  const drawChips = () => put(chips, ...MUSCLES.filter((m) => m.plan !== false).map((m) => h('button.chip', { type: 'button', 'aria-pressed': String(picked.has(m.id)), onclick: () => { picked.has(m.id) ? picked.delete(m.id) : picked.add(m.id); drawChips(); plan(); } }, L(m.n))));
   const seg = (label, opts, get, set) => { const box = h('div.seg', { role: 'group', 'aria-label': label }); const draw = () => put(box, ...opts.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(get() === v), onclick: () => { set(v); draw(); plan(); } }, t))); draw(); return h('div.field', h('span.label', label), box); };
   function build() {
     const allow = { none: ['none', 'chair'], db: ['none', 'chair', 'db'], all: ['none', 'chair', 'db', 'band', 'bar'] }[kit];

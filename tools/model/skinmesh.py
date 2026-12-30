@@ -34,13 +34,26 @@ for it in range(6):
     nn=nrm(P); f=samp(f2,P)-2.3; step=-(f*vx)[:,None]*nn*.75; step=np.clip(step,-.006,.006); pull=soft*.9; w=pull+.5*np.clip(hw*1.2,0,1)+1e-4; lu=splu((sp.diags(w)+4.5*LL).tocsc()); P=P+np.stack([lu.solve(pull*step[:,k]) for k in range(3)],1)
 # soften the crease under the chin and in the armpits
 crease=np.exp(-((P-[0,1.462,.045])**2/np.array([.05,.022,.035])**2).sum(1))
-for _ in range(20): P=P-(.5*np.clip(crease,0,1))[:,None]*(Ln@P)
+crease+=sum(1.6*np.exp(-((P-[s_*.050,1.500,-.002])**2/np.array([.02,.017,.032])**2).sum(1)) for s_ in(1,-1))
+for _ in range(60): P=P-(.5*np.clip(crease,0,1))[:,None]*(Ln@P)
+# superellipse from the forehead to the widest part of the skull: fills the hollow at the temples
+_t=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); hd_v=(hw>.6)&(ear<.1)&(P[:,1]>1.56); ys=np.arange(1.56,1.70,.004)
+_W=ndi.gaussian_filter1d(np.array([np.abs(P[hd_v&(np.abs(P[:,1]-y)<.006)&(P[:,2]<-.005)][:,0]).max() for y in ys]),2); _Z=ndi.gaussian_filter1d(np.array([P[hd_v&(np.abs(P[:,1]-y)<.006)&(np.abs(P[:,0])<.02)][:,2].max() for y in ys]),2)
+W_=np.interp(P[:,1],ys,_W); Z_=np.interp(P[:,1],ys,_Z); q_=np.clip((P[:,2]+.03)/(Z_+.03),0,1); X_t=.985*W_*(1-q_**2.5)**(1/2.5); g_=np.where(hd_v,_t(1.578,1.605,P[:,1])*_t(1.70,1.68,P[:,1])*_t(.036,.050,np.abs(P[:,0]))*(P[:,2]>-.03),0); d_=np.clip(X_t-np.abs(P[:,0]),0,.010)*g_; [d_.__setitem__(slice(None),d_+.5*(hw>.5)*(Ad@d_/deg-d_)) for _ in range(40)]; print('temple fill mm',round(d_.max()*1000,1)); P[:,0]+=np.sign(P[:,0])*d_
+# temples and skull: no ridge between forehead and side
+_sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); sk_=np.clip((hw-.4)*4,0,1)*(1-np.clip(ear*2,0,1)*(P[:,1]<1.602))*np.maximum(_sm(.040,.056,np.abs(P[:,0])),_sm(1.635,1.655,P[:,1]))*_sm(1.555,1.585,P[:,1]); vol0=np.abs(P[:,0]).max()
+for _ in range(70): P=P-(.5*sk_)[:,None]*(Ln@P); P=P+(.51*sk_)[:,None]*(Ln@P)*.92
 # ---- landmarks on the final surface ----
 near=lambda p:P[((P-p)**2).sum(1).argmin()]
 def track(p0):  # a point given on the unposed mesh, found on the final one
     i=((V[bv]-p0)**2).sum(1).argmin(); return P[i]
 nip=[track(bones['breast'+s_][1]) for s_ in('.L','.R')]
 eL,eR=[X[np.unique(F[G==g])].mean(0) for g in('helper-l-eye','helper-r-eye')]
+from warp_face import LM
+_ri=np.array([np.nonzero(bv==i)[0][0] for i in LM['ring'] if i in set(bv.tolist())]); _rp=P[_ri]; _c=_rp.mean(0); 
+_R=.0145; _x=(_rp[:,0].min()+_rp[:,0].max())/2-.0006; _mid=np.abs(_rp[:,0]-_x)<.006; _y=(_rp[_mid,1].min()+_rp[_mid,1].max())/2
+_dd=(_rp[:,0]-_x)**2+(_rp[:,1]-_y)**2; _ok=np.abs(_rp[:,0]-_x)<.0095; _z=float((_rp[_ok,2]-np.sqrt(_R**2-_dd[_ok])).min()-.0004); print('ring',_rp.round(4).tolist())
+eL=np.array([_x,_y,_z]); eR=eL*[-1,1,1]; print('eyeball',eL.round(5),'lid gap mm',((np.linalg.norm(_rp-eL,axis=1)-_R)*1000).round(1))
 nn=nrm(P)
 # ---- shorts: a fitted garment, slightly raised ----
 def shorts(p):
@@ -174,9 +187,9 @@ ao=1-occ/K
 key=np.stack([TT.ravel(),tU.ravel()],1); u,inv=np.unique(key,axis=0,return_inverse=True); T_=inv.reshape(-1,3)
 # drop what sits deep inside the mouth and sockets
 np.savez('raw/skin3.npz',v=P[u[:,0]].astype(np.float32),n=nn[u[:,0]].astype(np.float32),uv=U2[u[:,1]].astype(np.float32),ao=ao[u[:,0]].astype(np.float32),t=T_.astype(np.uint32))
-eq=F[np.isin(G,['helper-l-eye','helper-r-eye'])]; ev=np.unique(eq); im2=-np.ones(len(V),int); im2[ev]=np.arange(len(ev)); _rad=np.linalg.norm(X[np.unique(F[G=='helper-l-eye'])]-eL,axis=1).mean(); _ic=trimesh.creation.icosphere(subdivisions=3,radius=1.); _k=_ic.vertices[:,2]>-.35; _f=_ic.faces[_k[_ic.faces].all(1)]
-np.savez('raw/eyes3.npz',v=np.concatenate([_ic.vertices*_rad*.94+eL+np.array([-.0014,0,-.0002]),_ic.vertices*_rad*.94+eR+np.array([.0014,0,-.0002])]).astype(np.float32),t=np.concatenate([_f,_f+len(_ic.vertices)]).astype(np.uint32),l=eL,r=eR); print('eye radius',_rad)
-print('eyes',eL.round(5),eR.round(5)); print(len(u),len(T_),'nipples',nip)
+eq=F[np.isin(G,['helper-l-eye','helper-r-eye'])]; ev=np.unique(eq); im2=-np.ones(len(V),int); im2[ev]=np.arange(len(ev)); _rad=_R; _ic=trimesh.creation.icosphere(subdivisions=3,radius=1.); _k=_ic.vertices[:,2]>-.35; _f=_ic.faces[_k[_ic.faces].all(1)]
+np.savez('raw/eyes3.npz',v=np.concatenate([_ic.vertices*_rad+eL,_ic.vertices*_rad+eR]).astype(np.float32),t=np.concatenate([_f,_f+len(_ic.vertices)]).astype(np.uint32),l=eL,r=eR); print('eye radius',_rad)
+json.dump([float(q) for q in eL],open('raw/eye.json','w')); print('eyes',eL.round(5),eR.round(5)); print(len(u),len(T_),'nipples',nip)
 
 # ---- rig for the exercise figure ----
 from collections import OrderedDict

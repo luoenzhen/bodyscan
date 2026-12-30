@@ -14,7 +14,7 @@ hw=W[:,gs.index('head')]; fing=sum(W[:,i] for i,g in enumerate(gs) if re.match(r
 face=hw*np.clip((Y[:,2]-.012)/.03,0,1)*np.clip((1.665-Y[:,1])/.03,0,1)
 # ears: the parts of the head mesh well outside the skull
 ear=(hw>.5)&(np.abs(Y[:,0])>.066)&(np.abs(Y[:,1]-1.575)<.05)&(Y[:,2]<.035)&(Y[:,2]>-.055)
-thick=np.where(fing>.3,.9,np.where(hand>.4,1.2,2.1)); thick=thick+.4*(W[:,gs.index('trunk')]>.5)
+thick=np.where(fing>.3,.9,np.where(hand>.4,1.2,2.1)); thick=thick+.4*(W[:,gs.index('trunk')]>.5); thick=np.where((hw>.6)&(Y[:,1]>1.55),.75,thick)
 def normals(P):
     t=np.concatenate([Q[:,[0,1,2]],Q[:,[0,2,3]]]); nn=np.zeros_like(P); c=np.cross(P[t[:,1]]-P[t[:,0]],P[t[:,2]]-P[t[:,0]]); [np.add.at(nn,t[:,k],c) for k in range(3)]; return nn/np.maximum(np.linalg.norm(nn,axis=1,keepdims=True),1e-12)
 Y0=Y.copy()
@@ -37,6 +37,10 @@ for it,lam in enumerate([400,250,150,90,60,40,25,16,10,7,5,4,3,3]):
     A_=(sp.diags(w+1e-4)+lam*LL).tocsc(); lu=splu(A_); d=np.stack([lu.solve(w*step[:,k]) for k in range(3)],1); Y+=d
     # keep the pose symmetric
     print(it,lam,'mean |f| mm',round(float(np.abs(f[w>.5]).mean()*3),2),'inside',int((f<-1).sum()),'move',round(float(np.linalg.norm(d,axis=1).max()),4))
+# the front of the face stays on the measured points; between it and the fitted sides the shift is spread smoothly over the mesh
+_c=(hw>.9)&(np.abs(Y0[:,0])<.054)&(Y0[:,2]>.050)&(Y0[:,1]>1.500)&(Y0[:,1]<1.603)|(inner&(Y0[:,2]>.03)); _o=_c&~inner; _dz=np.median((Y-Y0)[_o],0)*[0,.3,.8]
+_t=(hw>.3)&(Y0[:,2]>-.015)&(Y0[:,1]>1.455)&(Y0[:,1]<1.704)&~_c&~ear; _w=np.where(_t,1e-4,1.); D_=Y-Y0; D_[_c]=_dz; _lu=splu((sp.diags(_w)+30*(Ln.T@Ln)*1.).tocsc()); D_=np.stack([_lu.solve(_w*D_[:,q]) for q in range(3)],1)
+Y=np.where(((hw>.02)&(Y0[:,1]>1.42))[:,None],Y0+D_,Y); _f=samp(fld,Y)*3; print('face offset mm',(_dz*1000).round(1),'front verts under anatomy',int(((_f<-.3)&_o).sum()),'of',int(_o.sum()),'worst mm',round(float(_f[_o].min()),1),Y0[_o][_f[_o].argmin()].round(3))
 from scipy.spatial import cKDTree as _K
 for g_ in [k for k in np.unique(G) if k.startswith(('helper-l-eye','helper-r-eye'))]:
     v_=np.unique(F[G==g_]); d_=Y-X[bv]; out=(~inner); tr=_K(X[bv][out])

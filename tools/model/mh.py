@@ -12,18 +12,13 @@ def tgt(p,w):
     for l in open(D+'targets/'+p+'.target'):
         if l[0] in '#\n': continue
         i,x,y,z=l.split(); V[int(i)]+=w*np.array([float(x),float(y),float(z)])
-for e,w in(('caucasian',.4),('asian',.45),('african',.15)): tgt(f'macrodetails/{e}-male-young',w)
+for e,w in(('caucasian',.82),('asian',.10),('african',.08)): tgt(f'macrodetails/{e}-male-young',w)
 tgt('macrodetails/universal-male-young-averagemuscle-averageweight',.45); tgt('macrodetails/universal-male-young-maxmuscle-averageweight',.55)
 tgt('macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions',.45); tgt('macrodetails/proportions/male-young-maxmuscle-averageweight-idealproportions',.55)
 EXP='expression/units/caucasian/'
-# a calm, sculpted face after the reference: small deep-set eyes, straight nose, closed level mouth, rounded strong jaw
-import os
-FACE=[('mouth/mouth-lowerlip-volume-incr',.15),('mouth/mouth-upperlip-volume-incr',.1),('mouth/mouth-cupidsbow-incr',.2),('mouth/mouth-angles-up',.12),('mouth/mouth-trans-up',.35),('mouth/mouth-lowerlip-middle-up',.45),('mouth/mouth-lowerlip-ext-up',.45),('mouth/mouth-scale-horiz-decr',.15),
- ('chin/chin-prominent-incr',.35),('chin/chin-width-incr',.05),('chin/chin-bones-incr',.45),('chin/chin-height-incr',.05),
- ('head/head-square',.35),('head/head-fat-decr',.12),
- ('nose/nose-width1-incr',.1),('nose/nose-width2-decr',.35),('nose/nose-width3-decr',.55),('nose/nose-point-width-decr',.55),('nose/nose-flaring-decr',.55),('nose/nose-nostrils-width-decr',.3),('nose/nose-greek-incr',.35),('nose/nose-hump-decr',.15),('nose/nose-trans-up',.15),
- ('eyebrows/eyebrows-trans-down',.35),('eyebrows/eyebrows-trans-forward',.36),('eyebrows/eyebrows-angle-down',.1),('neck/neck-scale-horiz-incr',.25)]
-FSIDE=[('eyes/%s-eye-bag-decr',.8),('eyes/%s-eye-scale-decr',.45),('eyes/%s-eye-height2-decr',.55),('eyes/%s-eye-height1-decr',.35),('eyes/%s-eye-height3-decr',.35),('eyes/%s-eye-push1-in',.0),('eyes/%s-eye-trans-in',.12),('cheek/%s-cheek-bones-incr',.25),('ears/%s-ear-wing-incr',.35)]
+# the face: a calm, regular base; warp_face.py then moves the measured points onto the reference
+FACE=[('nose/nose-point-width-decr',.45),('nose/nose-width1-decr',.35),('nose/nose-width2-decr',.35),('nose/nose-greek-incr',.25),('nose/nose-hump-decr',.1),('nose/nose-flaring-decr',.3),('head/head-fat-decr',.12),('head/head-rectangular',.15),('chin/chin-bones-incr',.2),('chin/chin-prominent-incr',.4),('mouth/mouth-angles-up',.35),('mouth/mouth-lowerlip-volume-incr',.2),('mouth/mouth-lowerlip-middle-up',.25),('eyebrows/eyebrows-trans-forward',.25),('eyebrows/eyebrows-trans-down',.45)]
+FSIDE=[('eyes/%s-eye-bag-decr',.6),('cheek/%s-cheek-bones-incr',.15),('cheek/%s-cheek-volume-incr',.15)]
 for t_,w_ in FACE: tgt(t_,w_)
 for q_ in('l','r'):
     for t_,w_ in FSIDE: tgt(t_%q_,w_)

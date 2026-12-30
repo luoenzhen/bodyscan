@@ -70,15 +70,16 @@ const SURF = {
     if (uOpen > .5) { float od = opening(vP); bool fr = vF > -.15 && vP.z > -.045; if (od < 0. && fr) discard; if (fr && gl_FrontFacing) { float lip = smoothstep(.0052,.0036,od), rl = smoothstep(.0026,.0012,od); c = mix(c, vec3(.95,.72,.36)*(.8+.4*p2), lip); c = mix(c, vec3(.62,.07,.05), rl); } }
     float wk = vW * uWork * smoothstep(.25,.75, vW + (vn(vP*140.)-.5)*.5); if (wk > .01) { float fb1 = vn(vec3(vP.x*520.,vP.y*70.,vP.z*520.))-.5; float fb2 = vn(vec3(vP.x*190.,vP.y*26.,vP.z*190.))-.5; c = mix(c, vec3(.60,.035,.022)*(1.+fb1*1.1+fb2*.6), clamp(wk*1.05,0.,.95)); }
     if (uDoll > .5) { float g1 = fb(vP*34.)-.5; c = vec3(.50,.262,.075) * (1. + g1*.16 + p3*.06) * mix(1.,.80,cloth); sD = 1.; }
-    diffuseColor.rgb = c; c *= mix(vec3(1.), vec3(1.05,.955,.93), smoothstep(.35,.75,fb(vP*9.+4.))*(1.-cloth)); diffuseColor.rgb = c; sS = (1.-cloth)*(1.-hair*.9)*(gl_FrontFacing ? 1. : 0.)*(1.-sD); if (sD > .5) { hair = 0.; nail = 0.; }
+    if (uClay > .5 && sD < .5) { sKeep = gl_FrontFacing ? 0. : 1.; if (uOpen > .5) { float od2 = opening(vP); if (vF > -.15 && vP.z > -.045) sKeep = max(sKeep, smoothstep(.0056,.0040,od2)); } sKeep = max(sKeep, clamp(wk*1.05,0.,.95)); sCloth = cloth; c = sKeep < .01 ? vec3(1.) : wk > .01 ? vec3(.62,.040,.024) * (.85 + .5*vn(vec3(vP.x*190.,vP.y*26.,vP.z*190.))) : c; nail = 0.; hair = 0.; }
+    diffuseColor.rgb = c; if (uClay < .5 || sD > .5) c *= mix(vec3(1.), vec3(1.05,.955,.93), smoothstep(.35,.75,fb(vP*9.+4.))*(1.-cloth)); diffuseColor.rgb = c; sS = (1.-cloth)*(1.-hair*.9)*(gl_FrontFacing ? 1. : 0.)*(1.-sD); if (sD > .5) { hair = 0.; nail = 0.; }
     sH = mix(-(smoothstep(.45,.95,p1)*.000075*a1 + p2*.00004*a2) + p3*.00012*fade(w,330.), knit*.00022, cloth) * (1.-nail) + hair*(p2*.00035*a2 + p1*.0003*a1);
     if (hair > .02) { vec3 cr = vP - vec3(.006,1.706,-.035); float an = atan(cr.x, cr.z), rr = length(cr); float st = vn(vec3(an*150., rr*170., 2.))*.55 + vn(vec3(an*340., rr*300., 6.))*.45; float fa = fade(w*.9, 900.); diffuseColor.rgb *= mix(1., mix(.62 + st*.85, 1., 1.-fa), hair); sH += hair*st*.00075*fa; }
-    sR = mix(mix(.52 + p3*.24, .78, hair), .93, cloth); sR = mix(sR, .28, nail); sC = nail*.5; if (sD > .5) { sH = p3*.00005; sR = .40 + p3*.12; sC = .42; }`,
+    sR = mix(mix(.52 + p3*.24, .78, hair), .93, cloth); sR = mix(sR, .28, nail); sC = nail*.5; if (uClay > .5) sH *= mix(.08, 1., sKeep); if (sD > .5) { sH = p3*.00005; sR = .40 + p3*.12; sC = .42; }`,
   // Sculpted eyes: the same material as the face, with a shallow iris.
   eye: /* glsl */`
     vec3 q = vP - (vP.x > 0. ? uEye[0] : uEye[1]); vec3 u = normalize(q); vec3 fw = normalize(vec3(vP.x > 0. ? -.085 : .085,-.035,1.)); float r = acos(clamp(dot(u,fw),-1.,1.));
     float e = smoothstep(.50,.42,r); // a blank, sculpted eye with only a hint of an iris
-    vec3 c = mix(vec3(.80,.50,.36)*uTone, vec3(.60,.37,.14), step(.5,uDoll)); c *= 1.-e*.10; c *= mix(.45,1.,smoothstep(.0070,.0010,q.y));
+    vec3 c = mix(vec3(.80,.50,.36)*uTone, vec3(.60,.37,.14), step(.5,uDoll)); c *= 1.-e*.10; if (uClay > .5 && uDoll < .5) c = vec3((1.-e*.5) * (1.-smoothstep(.20,.15,r)*.35)); c *= mix(.45,1.,smoothstep(.0070,.0010,q.y));
     diffuseColor.rgb = c; sH = 0.; sR = .42; sC = .45; vA2 = 1.;`,
 };
 // cells per metre, cell darkness, vessels, mottling scale | mottling amount, fine bump, cell bump, vessel scale
@@ -89,13 +90,20 @@ const ORG = {
   lymph: ['#8ea05e', [0, 0, 0, 80], [.4, .0002, 0, 60], '#6c7f42'], teeth: ['#ece3cc', [0, 0, 0, 90], [.35, 0, 0, 60], '#d8c69a'], bladder: ['#cfa583', [0, 0, .55, 40], [.4, .0004, 0, 130], '#b67f66'], thyroid: ['#9c3f30', [420, .3, .3, 70], [.4, .0003, .0005, 200], '#7c2a22'], adrenals: ['#cf9238', [380, .28, .2, 80], [.4, .0003, .0005, 200], '#a9682a'],
   diaphragm: ['#97352b', [0, 0, 0, 40], [.3, .0003, 0, 60], '#7a251e'], oesophagus: ['#b4685a', [0, 0, .4, 60], [.4, .0004, 0, 150], '#94483d'], appendix: ['#b8604e', [0, 0, .5, 60], [.4, .0004, 0, 200], '#94483d'], tonsils: ['#b9574e', [500, .25, .3, 60], [.4, .0005, .0005, 180], '#9a3b36'], eyes: ['#efe9e0', [0, 0, .5, 60], [.1, 0, 0, 260], '#d9b8ae'],
 };
+
+// The blue figure: one matte material, a dark-to-light blue ramp driven by the key light, and a white-blue outline from the lights behind.
+const CLAY = /* glsl */`
+vec3 clayRamp(float v){ vec3 a = vec3(.0030,.0070,.052), b = vec3(.0085,.050,.180), c = vec3(.046,.208,.455), d = vec3(.180,.402,.655), e = vec3(.40,.62,.82);
+  return v < .22 ? mix(a,b,v/.22) : v < .5 ? mix(b,c,(v-.22)/.28) : v < .8 ? mix(c,d,(v-.5)/.3) : mix(d,e,clamp((v-.8)/.3,0.,1.)); }`;
 export const TONES = [[1.04, 1.03, 1.02], [.86, .755, .675], [.60, .46, .365], [.36, .25, .195]];
-const shared = { uTime: { value: 0 }, uPx: { value: 0.0006 }, uDoll: { value: 0 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uEye: { value: [new T.Vector3(0.02925, 1.59710, 0.07461), new T.Vector3(-0.02925, 1.59710, 0.07461)] } };
+const shared = { uTime: { value: 0 }, uPx: { value: 0.0006 }, uDoll: { value: 0 }, uClay: { value: 1 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uEye: { value: [new T.Vector3(0.03395, 1.59309, 0.06821), new T.Vector3(-0.03395, 1.59309, 0.06821)] } };
 export const setOpen = (on) => { shared.uOpen.value = on ? 1 : 0; };
 export const setClock = (t) => { shared.uTime.value = t; };
 export const setPx = (v) => { shared.uPx.value = v; };
 export const setDoll = (on) => { shared.uDoll.value = on ? 1 : 0; };
-export const setTone = (i) => shared.uTone.value.fromArray(TONES[i] || TONES[1]);
+// 4 is the blue figure; 0 to 3 are natural skin.
+export const BLUE = 4;
+export const setTone = (i) => { shared.uClay.value = i === BLUE ? 1 : 0; shared.uTone.value.fromArray(TONES[i] || TONES[1]); };
 export const setBandUniform = (lo, hi) => shared.uBand.value.set(hi, lo);
 const image = async (name, aniso) => {
   const blob = await (await fetch(new URL(`../textures/${name}.webp`, import.meta.url))).blob();
@@ -113,11 +121,11 @@ export function tissue(layer, g, clip) {
   m.clippingPlanes = clip.planes; m.clipIntersection = clip.outer; m.clipShadows = true;
   const u = { uMix: { value: 0 }, uTo: { value: new T.Color() }, uCol2: { value: new T.Color(o[3]) }, uO: { value: new T.Vector4(...(kind === 'tube' ? [/vein/.test(g) ? 1 : layer === 'nerve' ? 2 : 0, /^fine/.test(g) ? 1 : 0, 0, 0] : kind === 'bone' ? [g === 'joints' || g === 'discs' ? 1 : 0, 0, 0, 0] : o[1])) }, uQ: { value: new T.Vector4(...o[2]) }, uLift: { value: 0 }, ...shared };
   m.userData.u = u; m.userData.kind = kind;
-  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; float sD; uniform vec3 uTone; uniform vec2 uBand; float sS;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; uniform vec3 uTone; float vA2;' : kind === 'tube' ? 'uniform float uTime; varying float vThin; vec3 sE;' : '';
+  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; uniform float uClay; float sD; uniform vec3 uTone; uniform vec2 uBand; float sS; float sKeep = 0.; float sCloth = 0.;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; uniform float uClay; uniform vec3 uTone; float vA2; float sKeep = 0.; float sCloth = 0.;' : kind === 'tube' ? 'uniform float uTime; varying float vThin; vec3 sE;' : '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aX; attribute vec2 aA; varying vec3 vP; varying vec3 vX; varying vec2 vA;${kind === 'skin' ? ' varying float vF; varying float vW; attribute float aW;' : kind === 'tube' ? ' varying float vThin; uniform float uPx; uniform vec4 uO;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vX = aX; vA = aA;${kind === 'skin' ? ' vF = normal.z; vW = aW;' : kind === 'tube' ? ' { float need = uPx * length(cameraPosition - (modelMatrix*vec4(position,1.))  .xyz) * (uO.y > .5 ? .40 : .60), rr = max(aX.y, need); transformed += normal*(rr-aX.y); vThin = aX.y/rr; }' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + extra)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + extra + (kind === 'skin' || kind === 'eye' ? CLAY : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>\nsH = 0.; sR = .5; sC = .5; { ${SURF[kind]} }\n sAO = ${kind === 'eye' ? '.8' : 'vA.y'}; ${kind === 'skin' ? 'if (vP.z > .078 && abs(vP.x) < .027) sAO *= 1. - .85*exp(-pow((vP.y - 1.5154 - .055*abs(vP.x))/.0011, 2.)) * smoothstep(.027,.022,abs(vP.x));' : ''} diffuseColor.rgb = mix(diffuseColor.rgb, uTo * (.82 + .3*sH*1500.), uMix);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(sR, .62, uMix*.7), .08, 1.);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP)
@@ -129,7 +137,14 @@ export function tissue(layer, g, clip) {
           outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(.42,.13,.065) * sc * sS * oc * .85; outgoingLight += diffuseColor.rgb*vec3(.55,.22,.14)*rimS*.22*sS*oc; float glow = smoothstep(.45,1.,1.-abs(dot(sN,vd))) * smoothstep(.70,.95,sAO) * smoothstep(-.75,.05,sN.y); outgoingLight += mix(diffuseColor.rgb, vec3(1.), .35) * vec3(1.05,1.,.96) * glow*glow * .75 * oc; }
         #endif` : ''}
         ${kind === 'tube' ? 'outgoingLight += sE * (1.-uMix);' : ''}
-        outgoingLight += diffuseColor.rgb * uLift;\n#include <opaque_fragment>`);
+        outgoingLight += diffuseColor.rgb * uLift;\n#include <opaque_fragment>${kind === 'skin' || kind === 'eye' ? `
+        bool clay = uClay > .5 && uDoll < .5; vec3 clayC = vec3(0.);
+        if (clay) { vec3 vd = normalize(vViewPosition); float nv = abs(dot(sN,vd)), oc = pow(clamp(sAO,0.,1.),1.1); float key = reflectedLight.directDiffuse.g / max(diffuseColor.g,.02);
+          float v = key*.74 + (.06 + .10*sN.y + .05*sN.z)*oc; clayC = clayRamp(v);
+          float sp = pow(max(dot(sN, normalize(normalize(vec3(.35,.55,.75)) + vd)),0.), 26.); clayC += vec3(.30,.42,.50)*sp*.10*smoothstep(.1,.6,key);
+          float edge = ${kind === 'eye' ? '0.' : 'smoothstep(.46,.93,1.-nv) * smoothstep(.62,.92,sAO) * smoothstep(-.85,-.25,sN.y)'}; clayC = mix(clayC, vec3(.66,.86,1.), edge*.95);
+          clayC = mix(clayC, clayC*.72, sCloth*.0); }` : ''}`)
+      .replace('#include <tonemapping_fragment>', kind === 'skin' || kind === 'eye' ? `#include <tonemapping_fragment>\n if (uClay > .5 && uDoll < .5) gl_FragColor.rgb = mix(mix(clayC, gl_FragColor.rgb, sKeep), uTo, uMix*.9);` : '#include <tonemapping_fragment>');
   };
   m.customProgramCacheKey = () => 'tissue-' + kind;
   return m;

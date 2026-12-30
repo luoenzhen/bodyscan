@@ -1,8 +1,9 @@
 // The realistic exercise figure: one shared 3D stage that moves to whichever card is open.
 import * as T from '../vendor/three-lite.js';
+import { store } from './core.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
 import { decodeGroup, openModel } from './body3d.js';
-import { tissue, loadSkin, studio } from './tissue.js';
+import { tissue, loadSkin, studio, setTone, BLUE } from './tissue.js';
 import { Rig, posesOf, mix, U } from './pose.js';
 
 const TRUNK = ['abs', 'obliques', 'lowerback', 'neck', 'traps', 'midback', 'lats', 'chest', 'pelvicfloor'];
@@ -138,7 +139,7 @@ class Trainer {
     const tan = Math.tan((12 * Math.PI) / 180), dist = (Math.max(hh / tan, w / tan / this.camera.aspect) + Math.min(h.x, h.z) * 0.6) / v.zoom;
     this.camera.position.copy(this.box.c).addScaledVector(f, dist); this.camera.lookAt(this.box.c);
     const lit = (o, x, y, z) => { o.position.copy(this.box.c).add(new V(x, y, z).applyAxisAngle(new V(0, 1), yaw)); o.target.position.copy(this.box.c); };
-    lit(this.key, -2.2, 3.1, 2.9); lit(this.rim, 2.4, 2.2, -3);
+    const blue = (store.look ?? BLUE) === BLUE; setTone(store.look ?? BLUE); this.rim.intensity = blue ? 0.5 : 3; this.key.color.set(blue ? '#ffffff' : '#fff0e0'); this.key.intensity = blue ? 3.7 : 3.3; lit(this.key, blue ? 2.4 : -2.2, blue ? 2.9 : 3.1, 2.9); lit(this.rim, 2.4, 2.2, -3);
     this.r.render(this.scene, this.camera);
   }
   #size() { const c = this.canvas, w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); } if (this.poses && this.rig) this.#frame(this.clock); }

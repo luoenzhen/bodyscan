@@ -12,17 +12,17 @@ import { tcmMap } from './tcm.js';
 const YAW = { front: 0.16, back: Math.PI - 0.3, side: 1.25 };
 const LAYERS = [['open', ['Opened up', '打开看'], '#d9806a'], ['pain', ['Skin', '皮肤'], '#dcae92'], ['muscles', ['Muscles', '肌肉'], '#b04434'], ['organs', ['Organs', '器官'], '#dd8d8a'], ['vessels', ['Vessels', '血管'], '#2f6fc4'], ['nerves', ['Nerves', '神经'], '#f0c04a'], ['bones', ['Bones', '骨骼'], '#e0cda4']];
 const REGIONS = [
-  { id: 'head', y: 1.62, fit: 0.5, n: ['Head', '头部'], p: ['head', 'jaw'], m: [], o: ['brain', 'eyes', 'teeth', 'tonsils'], b: ['skull', 'mandible'] },
-  { id: 'neck', y: 1.45, fit: 0.5, n: ['Neck and throat', '颈部与喉咙'], p: ['neck', 'throat'], m: ['neck', 'traps'], o: ['thyroid', 'oesophagus', 'lymph'], b: ['neckbones'] },
-  { id: 'chest', y: 1.28, fit: 0.75, n: ['Chest and shoulders', '胸部与肩膀'], p: ['chest', 'shoulder', 'upperback'], m: ['chest', 'shoulders', 'rotator', 'midback', 'lats'], o: ['heart', 'lungs', 'diaphragm'], b: ['clavicle', 'ribs', 'sternum', 'scapula', 'upperspine'] },
+  { id: 'head', y: 1.62, fit: 0.5, n: ['Head', '头部'], p: ['head', 'jaw'], m: ['face', 'jawmuscles'], o: ['brain', 'eyes', 'teeth', 'tonsils'], b: ['skull', 'mandible'] },
+  { id: 'neck', y: 1.45, fit: 0.5, n: ['Neck and throat', '颈部与喉咙'], p: ['neck', 'throat'], m: ['neck', 'traps', 'throat'], o: ['thyroid', 'oesophagus', 'lymph'], b: ['neckbones'] },
+  { id: 'chest', y: 1.28, fit: 0.75, n: ['Chest and shoulders', '胸部与肩膀'], p: ['chest', 'shoulder', 'upperback'], m: ['chest', 'shoulders', 'rotator', 'midback', 'lats', 'ribmuscles'], o: ['heart', 'lungs', 'diaphragm'], b: ['clavicle', 'ribs', 'sternum', 'scapula', 'upperspine'] },
   { id: 'belly', y: 1.06, fit: 0.65, n: ['Belly and back', '腹部与腰背'], p: ['belly', 'lowerback', 'flank'], m: ['abs', 'obliques', 'lowerback'], o: ['stomach', 'liver', 'gallbladder', 'pancreas', 'spleen', 'kidneys', 'adrenals', 'smallbowel', 'largebowel', 'appendix'], b: ['lowerspine', 'discs'] },
-  { id: 'arm', y: 1.0, x: 0.2, fit: 0.75, n: ['Arms and hands', '手臂与手'], p: ['elbow', 'wrist'], m: ['biceps', 'triceps', 'forearms'], o: ['arteries', 'nerves'], b: ['humerus', 'forearmbones', 'handbones'] },
+  { id: 'arm', y: 1.0, x: 0.2, fit: 0.75, n: ['Arms and hands', '手臂与手'], p: ['elbow', 'wrist'], m: ['biceps', 'triceps', 'forearms', 'handmuscles'], o: ['arteries', 'nerves'], b: ['humerus', 'forearmbones', 'handbones'] },
   { id: 'hip', y: 0.88, fit: 0.6, n: ['Hips and pelvis', '髋部与骨盆'], p: ['hip', 'groin'], m: ['glutes', 'hipflexors', 'pelvicfloor'], o: ['bladder'], b: ['pelvis'] },
-  { id: 'thigh', y: 0.6, fit: 0.75, n: ['Thighs and knees', '大腿与膝盖'], p: ['thigh', 'knee'], m: ['quads', 'hamstrings', 'adductors'], o: [], b: ['femur', 'patella', 'joints'] },
-  { id: 'foot', y: 0.22, fit: 0.62, n: ['Lower legs and feet', '小腿与脚'], p: ['calf', 'foot'], m: ['calves', 'shins'], o: [], b: ['shinbones', 'footbones'] },
+  { id: 'thigh', y: 0.6, fit: 0.75, n: ['Thighs and knees', '大腿与膝盖'], p: ['thigh', 'knee'], m: ['quads', 'hamstrings', 'adductors', 'itband'], o: [], b: ['femur', 'patella', 'joints'] },
+  { id: 'foot', y: 0.22, fit: 0.62, n: ['Lower legs and feet', '小腿与脚'], p: ['calf', 'foot'], m: ['calves', 'shins', 'footmuscles'], o: [], b: ['shinbones', 'footbones'] },
 ];
 // Rough height of each entry, for matching the list to the scan bar.
-const HEIGHT = { neck: 1.46, traps: 1.36, shoulders: 1.35, rotator: 1.34, chest: 1.28, biceps: 1.2, triceps: 1.2, forearms: 1.0, abs: 1.06, obliques: 1.06, lats: 1.18, midback: 1.32, lowerback: 1.05, glutes: 0.9, hipflexors: 0.97, quads: 0.64, hamstrings: 0.62, adductors: 0.7, calves: 0.28, shins: 0.26, pelvicfloor: 0.82,
+const HEIGHT = { neck: 1.46, traps: 1.36, shoulders: 1.35, rotator: 1.34, chest: 1.28, biceps: 1.2, triceps: 1.2, forearms: 1.0, abs: 1.06, obliques: 1.06, lats: 1.18, midback: 1.32, lowerback: 1.05, glutes: 0.9, hipflexors: 0.97, quads: 0.64, hamstrings: 0.62, adductors: 0.7, calves: 0.28, shins: 0.26, pelvicfloor: 0.82, face: 1.59, jawmuscles: 1.57, throat: 1.49, ribmuscles: 1.25, handmuscles: 0.79, itband: 0.68, footmuscles: 0.05,
   brain: 1.63, eyes: 1.59, teeth: 1.53, tonsils: 1.53, thyroid: 1.43, heart: 1.27, arteries: 1.2, lungs: 1.29, diaphragm: 1.2, oesophagus: 1.32, stomach: 1.15, liver: 1.17, gallbladder: 1.13, pancreas: 1.12, spleen: 1.16, kidneys: 1.1, adrenals: 1.16, smallbowel: 1.0, largebowel: 1.02, appendix: 0.93, bladder: 0.87, nerves: 1.1, lymph: 1.2, skin: 1.0, bones: 0.9,
   skull: 1.63, mandible: 1.53, neckbones: 1.47, upperspine: 1.3, lowerspine: 1.02, discs: 1.1, clavicle: 1.41, scapula: 1.34, ribs: 1.25, sternum: 1.28, humerus: 1.25, forearmbones: 0.98, handbones: 0.79, pelvis: 0.91, femur: 0.65, patella: 0.44, shinbones: 0.25, footbones: 0.04, joints: 0.42 };
 
@@ -45,11 +45,11 @@ async function boot() {
     mod = await import('./body3d.js');
     body = new mod.Body3D(canvas, { frame, pick, hover, scan, layer: (n) => { if (n === 'skin' || n === 'organ' || n === 'bone') stage.classList.add('ready'); }, error: (e) => { console.error(e); if (!stage.classList.contains('ready')) fail(_('The 3D model did not load. Check your connection and reload. The lists still work.', '3D 模型没有加载成功，请检查网络后刷新。列表仍可使用。')); } });
     window.__body = body;
-    body.setTheme(document.documentElement.dataset.mode === 'dark'); body.setTone(store.tone ?? 1);
+    body.setTheme(document.documentElement.dataset.mode === 'dark'); body.setTone(store.look ?? 4);
   } catch (e) { console.error(e); fail(_('This browser cannot show 3D. The lists and guides still work.', '此浏览器无法显示 3D，列表和指南仍可使用。')); }
 }
 function fail(t) { failed = true; stage.classList.add('failed'); stage.querySelector('.stage-load').textContent = t; }
-export function setTheme(dark) { body?.setTheme(dark); body?.setTone(store.tone ?? 1); }
+export function setTheme(dark) { body?.setTheme(dark); body?.setTone(store.look ?? 4); }
 
 // ---------- stage overlays ----------
 let layer = 'open';
@@ -104,8 +104,8 @@ function frame({ lo, hi, full, marks, moving }) {
   [...markBox.children].forEach((e, i) => { const m = marks[i]; e.hidden = !m; if (m) e.style.transform = `translate(${m[0]}px,${m[1]}px)`; });
 }
 function scan(y) { if (!root.classList.contains('home')) return; const r = REGIONS.reduce((a, b) => (Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a)); if (r !== reg) { reg = r; drawRegions(); } }
-function setCaption(p, sticky) {
-  put(capt, ...(p ? [h('strong', L(p)), h('span', other(p))] : []));
+function setCaption(p, sticky, more) {
+  put(capt, ...(p ? [h('strong', L(p)), h('span', other(p)), more ? h('small', _('Tap again for the one beneath', '再点一次，看下面一层')) : null] : []));
   capt.classList.toggle('on', !!p); if (sticky) capt.dataset.sticky = '1'; else delete capt.dataset.sticky;
 }
 function hover(hit, p) {
@@ -126,15 +126,18 @@ const guideFor = (hit) => {
 function pick(hit, p) {
   if (hook) return hook.pick(p);
   if (quizHook) return quizHook(hit);
-  if (!hit) { setCaption(null); body.setSpot(null); return; }
+  if (!hit) { setCaption(null); body.setSpot(null); root.querySelectorAll('.anat [aria-pressed=true]').forEach((b) => b.setAttribute('aria-pressed', 'false')); return; }
+  // Tapping the same place again goes one structure deeper, so covered muscles can be reached too.
+  const i = body.spot ? hit.all.findIndex((x) => x.part === body.spot.part) : -1, again = i >= 0 && lastTop === hit.all[0].part; lastTop = hit.all[0].part;
+  if (again && hit.layer !== 'skin') hit = { ...hit.all[(i + 1) % hit.all.length], all: hit.all };
   if (hit.layer === 'skin') return go(`/pain/${mod.spotAt(hit.point)}`);
   const n = structName(hit.part.name, hit.part.side, hit.group);
   body.spot = { layer: hit.layer, group: hit.group, part: hit.part };
   const to = guideFor(hit);
-  if (to && location.hash.slice(1) !== to && !location.hash.startsWith('#/pain/')) { keepSpot = true; go(to); } else body.apply();
-  setCaption(n, true);
+  if (to && location.hash.slice(1) !== to && !location.hash.startsWith('#/pain/')) { keepSpot = true; go(to); } else { body.apply(); openRow?.(hit.part.name); }
+  setCaption(n, true, hit.all.length > 1);
 }
-let keepSpot = false;
+let keepSpot = false, lastTop = null;
 
 // ---------- region index ----------
 let index;
@@ -192,23 +195,69 @@ function painPanel(p) {
     sec(_('So it does not come back', '避免复发'), ul(p.prevent)), sources(p.src),
     h('p.fine', _('A pharmacist can tell you which painkiller suits you. This guide does not replace a doctor.', '止痛药怎么选可以问药师。本指南不能代替医生。'))));
 }
+// ---------- anatomy details, after Gray (1918) ----------
+let gray, openRow = null;
+const loadGray = () => (gray ??= Promise.all([import('./data/gray-muscles.js'), import('./data/gray-body.js')]).then(([a, b]) => ({ ...a, ...b })));
+const exact = (names) => '^(?:' + names.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')$';
+// Light up one structure and turn what covers it to glass.
+function light(lay, group, names, title) {
+  if (!body) return; body.spot = names ? { layer: lay, group, re: exact(names) } : null; body.apply(); setCaption(title || null, !!title);
+}
+const grayNote = () => h('p.fine', _('Attachments and measurements follow ', '附着点与尺寸参考'), h('a', { href: 'https://theodora.com/anatomy/index.html', target: '_blank', rel: 'noopener' }, _('Gray’s Anatomy, 1918 edition', '《格氏解剖学》1918 年版')), _(', with present-day names. Bodies differ.', '，名称采用现行术语。人与人之间有差异。'));
+function muscleAnatomy(id) {
+  const box = h('section.anat', h('h2', _('The muscles here', '这里的肌肉')), h('p.fine', _('Open one to light it up on the body.', '点开一块，它会在人体上亮起来。')));
+  openRow = null;
+  loadGray().then(({ ATTACH }) => {
+    const list = ATTACH[id] || [], rows = list.map((m) => {
+      const t = m.title || structName(m.parts[0], '', id), dl = h('dl', [[_('From', '起点'), m.o], [_('To', '止点'), m.i], [_('Nerve', '神经'), m.n], [_('Action', '作用'), m.act]].filter((x) => x[1]).map(([k, v]) => h('div', h('dt', k), h('dd', L(v)))));
+      const d = h('details', { ontoggle: () => { if (d.open) { rows.forEach((x) => { if (x !== d) x.open = false; }); if (!d.quiet) light('muscle', id, m.parts, t); } else if (!rows.some((x) => x.open)) light(null); d.quiet = false; } }, h('summary', h('strong', L(t)), h('span', other(t))), dl); d.parts = m.parts; return d;
+    });
+    const more = rows.length > 7 ? h('button.tool', { type: 'button', onclick: () => { rows.forEach((x) => { x.hidden = false; }); more.remove(); } }, _(`Show all ${rows.length}`, `显示全部 ${rows.length} 块`)) : null;
+    if (more) rows.forEach((x, i) => { x.hidden = i > 5; });
+    box.append(h('div.rows', rows), ...(more ? [more] : []), grayNote());
+    openRow = (name) => { const d = rows.find((x) => x.parts.includes(name)); if (!d) return; rows.forEach((x) => { if (x !== d) { x.quiet = x.open; x.open = false; } }); d.hidden = false; if (!d.open) { d.quiet = true; d.open = true; } d.scrollIntoView({ block: 'nearest' }); };
+    if (body?.spot?.part && body.spot.group === id) openRow(body.spot.part.name);
+  });
+  return box;
+}
+function factSheet(kind, x) {
+  const box = h('section.anat', h('h2', _('Anatomy', '解剖')));
+  openRow = null;
+  loadGray().then((G) => {
+    const f = (kind === 'bone' ? G.BONE_FACTS : G.ORGAN_FACTS)[x.id] || {};
+    box.append(h('dl.sheet', Object.keys(G.FIELDS).filter((k) => f[k]).map((k) => h('div', h('dt', L(G.FIELDS[k])), h('dd', L(f[k]))))));
+    const on = kind === 'bone' ? [['bone', x.id]] : x.on, slot = h('div'); box.append(slot, grayNote());
+    if (!body || on.length > 1 || ['arteries', 'nerves', 'lymph', 'skin', 'bones'].includes(x.id)) return;
+    const [lay, g] = on[0];
+    body.load(lay).then(() => {
+      const by = new Map(); for (const p of body.layers[lay]?.parts[g]?.userData.parts || []) { const t = structName(p.name, '', g); const k = t[0]; if (!by.has(k)) by.set(k, { t, names: new Set() }); by.get(k).names.add(p.name); }
+      if (by.size < 2) return;
+      const chips = [...by.values()].map(({ t, names }) => { const b = h('button.chip', { type: 'button', 'aria-pressed': 'false', onclick: () => { const was = b.getAttribute('aria-pressed') === 'true'; chips.forEach((c) => c.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', String(!was)); was ? light(null) : light(lay, g, [...names], t); } }, L(t)); b.names = names; return b; });
+      const all = chips.length > 16 ? h('button.tool', { type: 'button', onclick: () => { chips.forEach((c) => { c.hidden = false; }); all.remove(); } }, _(`Show all ${chips.length}`, `显示全部 ${chips.length} 项`)) : null; if (all) chips.forEach((c, i) => { c.hidden = i > 13; });
+      slot.append(h('h3', _('Find each part', '逐个找一找')), h('div.chips', chips), ...(all ? [all] : []));
+      openRow = (name) => { chips.forEach((c) => { const y = c.names.has(name); c.setAttribute('aria-pressed', String(y)); if (y) c.hidden = false; }); };
+      if (body.spot?.part && body.spot.group === g) openRow(body.spot.part.name);
+    });
+  });
+  return box;
+}
 function musclePanel(m) {
   const rel = m.pain.map((id) => PAIN.find((p) => p.id === id));
-  guide(m.n, L(m.job), `muscle/${m.id}`, h('a.tool', { href: `#/move?m=${m.id}` }, icon('plus'), _('Workout', '加入训练')), null, h('div', h('div.note', sec(_('A sign it needs work', '需要锻炼的信号'), h('p', L(m.sign))), sec(_('How often', '多久练一次'), h('p', _('Twice a week, with at least a day between. Add a little weight or a few reps when the last two feel easy.', '每周两次，中间至少隔一天。最后两下觉得轻松时，再加一点重量或次数。'))), sec(_('Good to know', '小知识'), h('p', L(m.fact))))), h('article',
-    sec(_('Train it', '怎么练'), h('div.moves', m.train.map((id, i) => moveRow(id, { open: i === 0 }))), startButton(m.train, L(m.n))),
-    sec(_('Stretch it', '怎么拉伸'), h('div.moves', m.stretch.map((id) => moveRow(id)))),
+  guide(m.n, L(m.job), `muscle/${m.id}`, m.plan === false ? null : h('a.tool', { href: `#/move?m=${m.id}` }, icon('plus'), _('Workout', '加入训练')), null, muscleAnatomy(m.id), h('div', h('div.note', sec(m.plan === false ? _('Watch for', '留意') : _('A sign it needs work', '需要锻炼的信号'), h('p', L(m.sign))), m.plan === false ? null : sec(_('How often', '多久练一次'), h('p', _('Twice a week, with at least a day between. Add a little weight or a few reps when the last two feel easy.', '每周两次，中间至少隔一天。最后两下觉得轻松时，再加一点重量或次数。'))), sec(_('Good to know', '小知识'), h('p', L(m.fact))))), h('article',
+    m.train.length ? sec(_('Train it', '怎么练'), h('div.moves', m.train.map((id, i) => moveRow(id, { open: i === 0 }))), startButton(m.train, L(m.n))) : null,
+    m.stretch.length ? sec(_('Stretch it', '怎么拉伸'), h('div.moves', m.stretch.map((id) => moveRow(id)))) : null,
     sec(_('Common mistakes', '常见错误'), ul(m.wrong)),
     sec(_('If it hurts', '如果疼'), h('div.links', rel.map((p) => h('a.chip', { href: `#/pain/${p.id}` }, L(p.n)))))));
 }
 function organPanel(o) {
   guide(o.n, L(o.job), `organ/${o.id}`, null, null,
-    h('section.warn', h('h2', _('Get checked if you notice', '出现这些情况要检查')), ul(o.warn)), h('article', h('p.num', h('b', o.num[0]), ' ', L(o.num[1])),
+    h('section.warn', h('h2', _('Get checked if you notice', '出现这些情况要检查')), ul(o.warn)), h('article', h('p.num', h('b', o.num[0]), ' ', L(o.num[1])), factSheet('organ', o),
     sec(_('What harms it', '什么会伤害它'), ul(o.harm)), sec(_('Look after it', '怎么保养'), ul(o.care, '.ticks')), sources(o.src),
     h('p.fine', _('General information, not a diagnosis.', '仅供一般参考，不能代替诊断。'))));
 }
 function bonePanel(b) {
   const p = PAIN.find((x) => x.id === b.pain);
-  guide(b.n, L(b.f), `bone/${b.id}`, null, null, h('article', sec(_('If it hurts here', '如果这里疼'), h('div.links', h('a.chip', { href: `#/pain/${p.id}` }, L(p.n)))), sec(_('Keep bones strong', '让骨头更强壮'), h('p', h('a', { href: '#/organ/bones' }, _('What harms bones, and what builds them', '什么伤骨，什么强骨'))))));
+  guide(b.n, L(b.f), `bone/${b.id}`, null, null, h('article', factSheet('bone', b), sec(_('If it hurts here', '如果这里疼'), h('div.links', h('a.chip', { href: `#/pain/${p.id}` }, L(p.n)))), sec(_('Keep bones strong', '让骨头更强壮'), h('p', h('a', { href: '#/organ/bones' }, _('What harms bones, and what builds them', '什么伤骨，什么强骨'))))));
 }
 
 // ---------- quiz ----------
@@ -226,7 +275,7 @@ function quizPanel() {
       h('button.btn', { type: 'button', disabled: !!failed, onclick: begin }, icon('play'), _('Start', '开始')), h('p', h('a.backlink', { href: '#/' }, icon('back'), _('Back to the body', '返回身体'))));
   }
   function begin() {
-    const src = { muscles: MUSCLES.filter((x) => !['pelvicfloor', 'rotator', 'midback', 'hipflexors'].includes(x.id)), organs: ORGANS.filter((x) => !['bones', 'skin', 'arteries', 'nerves', 'lymph', 'diaphragm', 'adrenals', 'oesophagus', 'tonsils', 'pancreas'].includes(x.id)), bones: BONES.filter((x) => !['joints', 'discs'].includes(x.id)) }[set];
+    const src = { muscles: MUSCLES.filter((x) => !['pelvicfloor', 'rotator', 'midback', 'hipflexors', 'throat', 'ribmuscles'].includes(x.id)), organs: ORGANS.filter((x) => !['bones', 'skin', 'arteries', 'nerves', 'lymph', 'diaphragm', 'adrenals', 'oesophagus', 'tonsils', 'pancreas'].includes(x.id)), bones: BONES.filter((x) => !['joints', 'discs'].includes(x.id)) }[set];
     pool = [...src].sort(() => Math.random() - 0.5).slice(0, 10); n = 0; score = 0; ask();
   }
   function ask() {
@@ -277,8 +326,8 @@ export async function show(parts, first) {
       if (body.mode !== mode) body.setMode(mode); else body.setBand(-0.1, 1.85);
       if (keep) body.spot = keep && body.spot; body.select({ groups: groups(x) });
       const y = HEIGHT[id], tall = ['arteries', 'nerves', 'skin', 'bones', 'discs', 'femur', 'shinbones', 'humerus'].includes(id);
-      const small = ['pelvicfloor', 'joints', 'eyes', 'teeth', 'tonsils', 'thyroid', 'adrenals', 'gallbladder', 'appendix', 'pancreas', 'spleen', 'bladder', 'patella', 'mandible', 'footbones', 'brain', 'skull'].includes(id);
-      const armX = { biceps: 0.12, triceps: 0.12, forearms: 0.18, handbones: 0.2, forearmbones: 0.18, humerus: 0.1 }[id] || 0;
+      const small = ['handbones', 'pelvicfloor', 'face', 'jawmuscles', 'throat', 'handmuscles', 'footmuscles', 'joints', 'eyes', 'teeth', 'tonsils', 'thyroid', 'adrenals', 'gallbladder', 'appendix', 'pancreas', 'spleen', 'bladder', 'patella', 'mandible', 'footbones', 'brain', 'skull'].includes(id);
+      const armX = { biceps: 0.12, triceps: 0.12, forearms: 0.18, handbones: 0.2, handmuscles: 0.2, forearmbones: 0.18, humerus: 0.1 }[id] || 0;
       if (!keep) body.aim({ yaw: YAW[x.view || (['scapula', 'lowerspine', 'upperspine', 'neckbones', 'discs'].includes(id) ? 'back' : 'front')], y: tall ? 0.86 : Math.max(0.2, y), x: armX, fit: tall ? 1.86 : small ? 0.62 : 0.95 });
     }
     return x.n;
