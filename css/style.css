@@ -382,6 +382,7 @@ dialog::backdrop{background:rgba(6,28,21,.5)}
 .toast button{border:0;background:none;color:inherit;font-weight:760;text-decoration:underline;padding:6px}
 
 /* ---------- smaller screens ---------- */
+@media (max-width:1239px){.home .pop{left:16px;top:16px;width:380px}.pop .legend{margin:0}.pop .legend h2,.pop .keys span span{color:var(--ink-2)}.pop .keys button:hover,.pop .keys button[aria-pressed=true]{background:var(--sheet)}}
 /* ---------- Chinese medicine ---------- */
 .subtabs{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:6px}
 .subtabs a{padding:8px 0 6px;color:var(--ink-2);text-decoration:none;font-weight:640;border-bottom:3px solid transparent}

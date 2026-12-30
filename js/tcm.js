@@ -55,7 +55,7 @@ export function tcmMap({ root, stage, panel, body, capt, failed, refit, tools, p
   if (kind && !p && !m) { go('/tcm'); }
   const line = m?.id || (p ? lineOf(p[0]) : null), title = p ? pName(p) : m ? [m.n[0] + (m.n[0].includes('vessel') ? '' : ' meridian'), m.full[1]] : ['Meridians and points', '经络与穴位'];
   const drawViews = () => put(stage.querySelector('.peel'), h('span.peel-t', _('Look beneath', '往里看')), h('div', { role: 'group', 'aria-label': _('Look beneath the points', '查看穴位下的结构') }, VIEWS.map(([v, n, c]) => h('button', { type: 'button', 'aria-pressed': String(v === view), onclick: () => { view = v; drawViews(); paint(); } }, h('i', { style: `background:${c}` }), L(n)))));
-  const paint = () => { if (!body) return; if (body.mode !== view) body.setMode(view); body.setBand(-0.1, 1.85); body.select(null); if (pins) { pins.zh = store.lang === 'zh'; pins.show(true, { line, point: p?.[0], bronze: view === 'tcm' }); } };
+  const paint = () => { if (!body) return; if (body.mode !== view) body.setMode(view); body.setBand(-0.1, 1.85, true); body.select(null); if (pins) { pins.zh = store.lang === 'zh'; pins.show(true, { line, point: p?.[0], bronze: view === 'tcm' }); } };
   drawViews();
   if (p || m) {
     const back = h('a.backlink', { href: p && line && !m ? `#/tcm/m/${line}` : '#/tcm' }, icon('back'), p && line ? L(mer(line).n) : _('All meridians', '全部经脉'));

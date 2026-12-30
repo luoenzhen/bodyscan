@@ -158,8 +158,8 @@ function backTo() { return h('a.backlink', { href: '#/' }, icon('back'), _('Back
 const toolsFor = (n, id, extra) => [extra, saveButton(id), h('button.tool', { type: 'button', onclick: () => share(L(n)) }, icon('share'), _('Share', '分享'))];
 // A guide is a title on the stage plus a pop-up with the details.
 function guide(n, lead, id, extra, legend, ...kids) {
-  const small = phone(), [open, pop] = popup(root, { label: L(n), tools: toolsFor(n, id, extra), onfit: refit }, small ? h('p.lead', lead) : null, small ? legend : null, ...kids);
-  put(panel, h('div.banner', backTo(), h('header.p-top', h('h1', { tabindex: -1 }, L(n)), h('p.alt', other(n)), h('p.lead', lead)), small ? null : legend, open), pop); refit();
+  const small = phone(), inPop = innerWidth < 1240, [open, pop] = popup(root, { label: L(n), tools: toolsFor(n, id, extra), onfit: refit }, small ? h('p.lead', lead) : null, inPop ? legend : null, ...kids);
+  put(panel, h('div.banner', backTo(), h('header.p-top', h('h1', { tabindex: -1 }, L(n)), h('p.alt', other(n)), h('p.lead', lead)), inPop ? null : legend, open), pop); refit();
 }
 const sec = (t, ...k) => h('section', h('h2', t), ...k);
 const ul = (a, cls = '') => h('ul' + cls, a.map((x) => h('li', withNum(L(x)))));
