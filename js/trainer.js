@@ -47,7 +47,7 @@ class Trainer {
     const sk = make('skin'); sk.geo.setAttribute('skinIndex', new T.Uint8BufferAttribute(parts[0], 4)); sk.geo.setAttribute('skinWeight', new T.Uint8BufferAttribute(parts[1], 4, true));
     const mesh = this.body = new T.SkinnedMesh(sk.geo, sk.m); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; this.root.add(mesh); mesh.bind(new T.Skeleton(this.bones), new T.Matrix4());
     const head = this.bones[rig.names.indexOf('head')];
-    for (const g of ['hair', 'eyeball']) { const { geo, m } = make(g), x = new T.Mesh(geo, m); x.position.copy(rig.rest.head).negate(); x.frustumCulled = false; x.receiveShadow = true; head.add(x); }
+    for (const g of ['eyeball']) { const { geo, m } = make(g), x = new T.Mesh(geo, m); x.position.copy(rig.rest.head).negate(); x.frustumCulled = false; x.receiveShadow = true; head.add(x); }
     // Sample points for resting the body on the floor instead of sinking into it.
     const pos = sk.geo.getAttribute('position'), skip = new Set(rig.names.map((n, i) => (/^(f\d|hand|l1|l2|ua|mE|ft|toe)/.test(n) ? i : -1))); this.touch = [];
     for (let i = 0; i < H.n; i += 41) if (!skip.has(parts[0][4 * i])) this.touch.push([new V().fromBufferAttribute(pos, i), [0, 1, 2, 3].map((k) => [parts[0][4 * i + k], parts[1][4 * i + k] / 255])]);

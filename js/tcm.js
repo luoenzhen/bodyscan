@@ -10,7 +10,9 @@ import { popup } from './popup.js';
 const mer = (id) => MERIDIANS.find((m) => m.id === id);
 const code = new Map(POINTS.map((p) => [p[0], p]));
 const lineOf = (c) => (c.startsWith('EX') ? null : c.match(/^[A-Z]+/)[0]);
-const merName = (m) => _(`${m.n[0]} meridian`, m.full[1]).replace('vessel meridian', 'vessel');
+const vessel = (m) => m.h === null;
+const zhName = (m) => (vessel(m) ? m.n[1] : m.full[1]);
+const merName = (m) => _(vessel(m) ? m.n[0] : `${m.n[0]} meridian`, zhName(m));
 const pName = (p) => [`${p[2]} (${p[0]})`, `${p[1]}（${p[0]}）`];
 const pLink = (c) => { const p = code.get(c); return h('a.pt', { href: `#/tcm/p/${c}` }, h('strong', _(p[2], p[1])), h('span', c)); };
 const sec = (t, ...k) => h('section', h('h2', t), ...k);
@@ -35,11 +37,11 @@ function pointBody(p) {
     sec(_('Where it is', '定位'), h('p', L([p[5], p[6]]) + _('.', '。')), /cun|寸/.test(p[5] + p[6]) ? h('p.fine', _('1 cun is the width of your own thumb at the knuckle. 3 cun is four fingers side by side.', '1 寸约等于自己拇指指关节的宽度，四指并拢约 3 寸。')) : null),
     k.use ? sec(_('Traditionally used for', '传统主治'), h('p', L(k.use) + _('.', '。'))) : null,
     k.press ? sec(_('Press it yourself', '自己按揉'), h('p', L(k.press))) : null,
-    Object.keys(u).length ? sec(_('What lies beneath', '穴下解剖'), h('dl.under', ['m', 'n', 'v', 'b', 'o'].filter((x) => u[x]).map((x) => h('div', h('dt', L(UNDER[x])), h('dd', u[x].map(([g, n]) => { const to = groupLink(x, g), t = L(structName(n, '', g)); return to ? h('a', { href: to }, t) : h('span', t); }))))), h('p.fine', _('Worked out from the 3D model, so treat it as a guide. Bodies differ.', '由 3D 模型计算得出，仅供参考，人与人有差异。'))) : null,
+    Object.keys(u).length ? sec(_('What lies beneath', '穴下解剖'), h('dl.under', ['m', 'n', 'v', 'b', 'o'].filter((x) => u[x]).map((x) => h('div', h('dt', L(UNDER[x])), h('dd', u[x].map(([g, n]) => { const to = groupLink(x, g), t = L(structName(n, '', g)); return to ? h('a', { href: to }, t) : h('span', t); }))))), h('p.tiny', _('Worked out from the 3D model, so treat it as a guide. Bodies differ.', '由 3D 模型计算得出，仅供参考，人与人有差异。'))) : null,
     k.ev ? sec(_('What research says', '研究怎么说'), h('p', L(k.ev))) : null,
     caution.length ? h('section.warn', h('h2', _('Take care', '注意')), h('ul', caution.map((t) => h('li', t)))) : null,
     m ? sec(_('On this meridian', '所属经脉'), h('p', h('a', { href: `#/tcm/m/${id}` }, merName(m)), _(`, point ${i + 1} of ${near.length}`, `，第 ${i + 1} 穴，共 ${near.length} 穴`)), h('div.step', near[i - 1] ? pLink(near[i - 1][0]) : h('span'), near[i + 1] ? pLink(near[i + 1][0]) : h('span'))) : null,
-    h('p.fine', _('Traditional knowledge, not medical advice. Leave needles to a licensed practitioner.', '传统知识，不是医疗建议。针刺请找有执照的医师。')),
+    h('p.tiny', _('Traditional knowledge, not medical advice. Leave needles to a licensed practitioner.', '传统知识，不是医疗建议。针刺请找有执照的医师。')),
   ];
 }
 function merBody(m) {
@@ -53,7 +55,7 @@ function merBody(m) {
 export function tcmMap({ root, stage, panel, body, capt, failed, refit, tools, parts }) {
   const [, kind, id] = parts, cv = stage.querySelector('.pins'), p = kind === 'p' ? code.get(id) : null, m = kind === 'm' ? mer(id) : null;
   if (kind && !p && !m) { go('/tcm'); }
-  const line = m?.id || (p ? lineOf(p[0]) : null), title = p ? pName(p) : m ? [m.n[0] + (m.n[0].includes('vessel') ? '' : ' meridian'), m.full[1]] : ['Meridians and points', '经络与穴位'];
+  const line = m?.id || (p ? lineOf(p[0]) : null), title = p ? pName(p) : m ? [m.n[0] + (m.n[0].includes('vessel') ? '' : ' meridian'), zhName(m)] : ['Meridians and points', '经络与穴位'];
   const drawViews = () => put(stage.querySelector('.peel'), h('span.peel-t', _('Look beneath', '往里看')), h('div', { role: 'group', 'aria-label': _('Look beneath the points', '查看穴位下的结构') }, VIEWS.map(([v, n, c]) => h('button', { type: 'button', 'aria-pressed': String(v === view), onclick: () => { view = v; drawViews(); paint(); } }, h('i', { style: `background:${c}` }), L(n)))));
   const paint = () => { if (!body) return; if (body.mode !== view) body.setMode(view); body.setBand(-0.1, 1.85, true); body.select(null); if (pins) { pins.zh = store.lang === 'zh'; pins.show(true, { line, point: p?.[0], bronze: view === 'tcm' }); } };
   drawViews();
@@ -193,6 +195,6 @@ export const TCM_PAGES = { theory: { n: ['TCM theory', '中医理论'], draw: th
 export const TCM_INDEX = () => [
   { k: 'tcm', id: 'tcm', n: ['Meridians and points', '经络与穴位'], s: 'acupuncture tcm chinese medicine 针灸 穴位图', d: ['', ''] },
   ...Object.entries(TCM_PAGES).map(([id, p]) => ({ k: 'tcm', id: 'tcm/' + id, n: p.n, s: { theory: 'yin yang bagua five elements qi 阴阳 八卦 五行 藏象 气血', patterns: '辨证 寒热 虚实 望闻问切', types: '气虚 阳虚 阴虚 痰湿 湿热 血瘀 气郁 特禀', seasons: '节气 子午流注 养生 clock' }[id], d: ['', ''] })),
-  ...MERIDIANS.map((m) => ({ k: 'tcm', id: `tcm/m/${m.id}`, n: [`${m.n[0]}${m.n[0].includes('vessel') ? '' : ' meridian'}`, m.full[1]], s: `${m.id} ${m.n[1]}`, d: m.care })),
+  ...MERIDIANS.map((m) => ({ k: 'tcm', id: `tcm/m/${m.id}`, n: [`${m.n[0]}${m.n[0].includes('vessel') ? '' : ' meridian'}`, zhName(m)], s: `${m.id} ${m.n[1]}`, d: m.care })),
   ...POINTS.map((p) => ({ k: 'point', id: `tcm/p/${p[0]}`, n: [`${p[2]} ${p[0]}`, p[1]], s: `${p[0]} ${p[2]}`, d: KNOWN[p[0]]?.use || ['', ''] })),
 ];

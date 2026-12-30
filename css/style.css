@@ -75,6 +75,7 @@ body{padding-left:var(--rail)}
 .seg button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 .backlink{display:inline-flex;align-items:center;gap:4px;min-height:40px;color:var(--ink-2);text-decoration:none;font-weight:600;margin-left:-5px}
 .backlink:hover{color:var(--ink)}
+.tiny{color:var(--ink-2);font-size:.5rem;line-height:1.5;margin-top:6px}
 .fine{color:var(--ink-2);font-size:.92rem;max-width:62ch}
 .lead{font-size:1.1rem;color:var(--ink-2);max-width:56ch;text-wrap:pretty}
 .alt{font-size:1.05rem;color:var(--ink-2);font-weight:600}
@@ -468,8 +469,9 @@ h2.small{font-size:1rem;color:#b5cbc2}
   #tabs a[aria-current]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:4px;background:#ff8a6b}
   :is(.home,.detail){height:calc(100dvh - var(--head) - var(--tabs) - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
   .index-home{height:100%}
-  :is(.home,.detail) .panel::before{content:"";position:absolute;inset:0 0 auto 0;height:128px;background:linear-gradient(rgba(8,19,18,.88),rgba(8,19,18,.6) 60%,transparent)}
-  .index-home header{position:relative;width:auto;padding:14px 16px 0;gap:4px}
+  :is(.home,.detail) .panel{isolation:isolate}
+  :is(.home,.detail) .panel::before{content:"";z-index:-1;position:absolute;inset:0 0 auto 0;height:128px;background:linear-gradient(rgba(8,19,18,.88),rgba(8,19,18,.6) 60%,transparent)}
+  .index-home header{width:auto;padding:14px 16px 0;gap:4px}
   .index-home h1{font-size:1.55rem}
   .index-home :is(header p,.sos,.more){display:none}
   .home .regions{position:absolute;left:0;right:0;bottom:56px;display:flex;overflow-x:auto;gap:6px;padding:6px 12px;margin:0;scrollbar-width:none}

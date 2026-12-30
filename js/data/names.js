@@ -53,7 +53,7 @@ const BRAIN = [
   [/pariet|Angular|Postcentral|Precuneus|Supramarginal|Jensen/i, 'Parietal lobe', '顶叶'], [/insula/i, 'Insula', '岛叶'], [/cingul/i, 'Cingulate gyrus', '扣带回'], [/Central sulcus/, 'Central sulcus', '中央沟'],
 ];
 export function structName(raw, side, group) {
-  let en = raw.replace(/^\(|\)$/g, '').replace(/ \((I|V|X)+\+?[^)]*\)$/, ''), zh = MAP.get(raw);
+  let en = raw.replace(/^\((.*)\)$/, '$1').replace(/ \((I|V|X)+\+?[^)]*\)$/, ''), zh = MAP.get(raw);
   let m;
   if (group === 'brain') { const b = BRAIN.find(([r]) => r.test(raw)); en = b ? b[1] : 'Cerebrum'; zh = b ? b[2] : '大脑'; }
   else if (group === 'lymph' && !zh) { en = 'Lymph nodes'; zh = '淋巴结'; }

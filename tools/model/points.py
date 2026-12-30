@@ -27,7 +27,7 @@ for a in np.linspace(-.12,4.35,500): mid.append(hit(C,[0,np.sin(a),np.cos(a)]))
 mid=np.stack(mid); s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(mid,axis=0),axis=1))]
 i0=np.abs(mid[:,1]-1.611).argmin() if True else 0; front=[i for i in range(len(mid)) if mid[i,2]>0]; i0=min(front,key=lambda i:abs(mid[i,1]-1.611)); back=[i for i in range(len(mid)) if mid[i,2]<-.03]; i1=min(back,key=lambda i:abs(mid[i,1]-1.522)); HC=(s[i1]-s[i0])/15; print('head cun',HC)
 def head(k,lat):
-    p=A([np.interp(s[i0]+(k+3)*HC,s,mid[:,j]) for j in range(3)]); d=p-C; r=np.linalg.norm(d); d/=r; f=lat*HC/.083
+    p=A([np.interp(s[i0]+(k+3)*HC,s,mid[:,j]) for j in range(3)]); d=p-C; r=np.linalg.norm(d); d/=r; f=lat*.2
     if k>7.5: return hit([0,p[1],-.02],[np.sin(f),0,-np.cos(f)])
     return hit(C,d*np.cos(f)+A([1,0,0])*np.sin(f))
 def ring(a,b,k,ang): # around a limb: 0 front, 90 outside, 180 back, 270 inside
@@ -45,7 +45,7 @@ def hdir(d,mode):
 def place(rule):
     a=rule.split(); k=a[0]; f=[float(x) if re.match(r'^-?[.\d]+$',x) else x for x in a[1:]]
     if k=='P': return near(f),'',''
-    if k=='X': return hit([0,f[1],0 if abs(f[2])>.01 else .3],[0,0,np.sign(f[2])]) if abs(f[2])>.01 else near([0,f[1],f[2]]),'',''
+    if k=='X': return hit([0,f[1],0],[0,0,np.sign(f[2])],False) if abs(f[2])>.01 else near([0,f[1],f[2]]),'',''
     if k=='F': return hit([f[0]*CX,f[1],0],[0,0,1]),'',''
     if k=='R': return hit([f[0],f[1],-.02],[0,0,-1]),'',''
     if k=='N': return hit([NX,NY,0],[0,0,1]),'',''

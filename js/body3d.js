@@ -44,7 +44,7 @@ export function decodeGroup(name, g, d, head, buf, base) {
   geo.setAttribute('aA', new T.BufferAttribute(aux, 2, true));
   geo.setAttribute('aX', new T.BufferAttribute(ex, 3)); if (name === 'skin') geo.setAttribute('aW', new T.BufferAttribute(new Float32Array(d.v), 1));
   geo.setIndex(new T.BufferAttribute(idx, 1));
-  if (g === 'hair') { const n = new Float32Array(ex.length); for (let i = 0; i < n.length; i++) n[i] = ex[i] * 2 - 1; geo.setAttribute('normal', new T.BufferAttribute(n, 3)); } else if (name === 'skin' && g === 'skin') smoothSeams(geo, pos, idx); else geo.computeVertexNormals();
+  if (name === 'skin' && g === 'skin') smoothSeams(geo, pos, idx); else geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return { geo, parts };
 }
@@ -76,7 +76,7 @@ export class Body3D {
     const sh = this.key.shadow; sh.mapSize.set(2048, 2048); sh.bias = -0.0006; sh.normalBias = 0.0035; sh.radius = 7;
     Object.assign(sh.camera, { left: -1, right: 1, top: 1.05, bottom: -1.05, near: 0.5, far: 8 }); sh.camera.updateProjectionMatrix();
     this.scene.add(this.key, this.key.target);
-    this.rim = new T.DirectionalLight('#eef6ff', 3.2); this.scene.add(this.rim, this.rim.target);
+    this.rim = new T.DirectionalLight('#eef6ff', 3.2); this.scene.add(this.rim, this.rim.target); this.rim2 = new T.DirectionalLight('#dcecff', 3.4); this.scene.add(this.rim2, this.rim2.target);
     this.floor = new T.Mesh(new T.PlaneGeometry(6, 6), new T.ShadowMaterial({ opacity: 0.2 })); this.floor.rotation.x = -Math.PI / 2; this.floor.position.y = -0.002; this.floor.receiveShadow = true; this.floor.raycast = () => {}; this.scene.add(this.floor);
     // Dark contact patches under the feet.
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(8,24,18,.62)'); gr.addColorStop(0.45, 'rgba(8,24,18,.30)'); gr.addColorStop(1, 'rgba(8,24,18,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
@@ -157,7 +157,7 @@ export class Body3D {
           const want = hide ? u.cut : u.full; if (mesh.geometry.index !== want) mesh.geometry.setIndex(want);
         }
         const id = name + '/' + g; mesh.userData.key = key.has(id);
-        if (name === 'skin') { const lit = on.has(id); this.#look(mesh, { show: !(mode === 'tcm' && g === 'hair'), lift: lit ? 0.12 : 0 }); mesh.material.clippingPlanes = lit || mode === 'open' || mode === 'tcm' ? [] : [this.outTop, this.outBot]; if (mode === 'open') mesh.castShadow = false; continue; }
+        if (name === 'skin') { const lit = on.has(id); this.#look(mesh, { show: true, lift: lit ? 0.12 : 0 }); mesh.material.clippingPlanes = lit || mode === 'open' || mode === 'tcm' ? [] : [this.outTop, this.outBot]; if (mode === 'open') mesh.castShadow = false; continue; }
         if (hasKeys) {
           if (key.has(id)) this.#look(mesh, { op: name === 'muscle' || (name === 'nerve') || name === 'vessel' ? 0.3 : 1, mix: name === 'muscle' ? 0.35 : 0, to: mute });
           else if (name === 'muscle') this.#look(mesh, { show: !organKey, op: 0.13, mix: 0.5, to: mute });
@@ -280,7 +280,7 @@ export class Body3D {
     // Key light rides over the viewer's left shoulder; the rim light stays behind.
     const ly = c.yaw - 0.62, tgt = this.key.target.position.set(0, 0.86, 0);
     this.key.position.set(Math.sin(ly) * 2.5, 0, Math.cos(ly) * 2.5).add(tgt).setY(3.9); this.key.target.updateMatrixWorld();
-    this.rim.position.set(-Math.sin(c.yaw - 0.75) * 3, 2.3, -Math.cos(c.yaw - 0.75) * 3); this.rim.target.position.set(0, 1, 0); this.rim.target.updateMatrixWorld();
+    this.rim.position.set(-Math.sin(c.yaw - 0.75) * 3, 2.3, -Math.cos(c.yaw - 0.75) * 3); this.rim.target.position.set(0, 1, 0); this.rim.target.updateMatrixWorld(); this.rim2.position.set(-Math.sin(c.yaw + 0.85) * 3, 2.6, -Math.cos(c.yaw + 0.85) * 3); this.rim2.target.position.set(0, 1, 0); this.rim2.target.updateMatrixWorld();
     setBandUniform(lo, hi); this.floor.visible = c.dist > 2.2;
     const busy = moving || this.drag;
     this.r.shadowMap.needsUpdate = !busy || !this.slow || !this.shadowed; this.shadowed = true;

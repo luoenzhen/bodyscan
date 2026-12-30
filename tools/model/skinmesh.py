@@ -31,7 +31,7 @@ Ad=sp.coo_matrix((np.ones(2*len(e)),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]]))
 soft=np.clip(1-hw*1.0,0,1)*np.clip(1-fing*1.4,0,1)*np.clip(1-hand*.9,0,1)*np.clip(1-fold*1.6,0,1)
 LL=(Ln.T@sp.diags(1+300*(1-soft))@Ln).tocsc(); samp=lambda a,P:ndi.map_coordinates(a,((P-lo)/vx).T,order=1,mode='nearest')
 for it in range(6):
-    nn=nrm(P); f=samp(f2,P)-2.3; step=-(f*vx)[:,None]*nn*.75; step=np.clip(step,-.006,.006); w=soft*.9+1e-4; lu=splu((sp.diags(w)+4.5*LL).tocsc()); P=P+np.stack([lu.solve(w*step[:,k]) for k in range(3)],1)
+    nn=nrm(P); f=samp(f2,P)-2.3; step=-(f*vx)[:,None]*nn*.75; step=np.clip(step,-.006,.006); pull=soft*.9; w=pull+.5*np.clip(hw*1.2,0,1)+1e-4; lu=splu((sp.diags(w)+4.5*LL).tocsc()); P=P+np.stack([lu.solve(pull*step[:,k]) for k in range(3)],1)
 # soften the crease under the chin and in the armpits
 crease=np.exp(-((P-[0,1.462,.045])**2/np.array([.05,.022,.035])**2).sum(1))
 for _ in range(20): P=P-(.5*np.clip(crease,0,1))[:,None]*(Ln@P)
@@ -51,7 +51,7 @@ _e=np.concatenate([Q[:,[0,1]],Q[:,[1,2]],Q[:,[2,3]],Q[:,[3,0]]]); _u=np.unique(n
 sd_=np.where(arm<.3,shorts(P),-1); P=P+nn*(np.clip(sd_/.006,0,1)*.0022)[:,None]; nn=nrm(P)
 def hairline(q):
     t_=np.arctan2(np.abs(q[:,0]),q[:,2]-.005); return np.interp(t_,[0,.5,.8,1.05,1.3,1.55,1.8,2.2,3.2],[1.659,1.657,1.648,1.637,1.606,1.6,1.59,1.535,1.5])
-_ear=sum(np.exp(-(((P[:,0]-s_*.079)/.014)**2+((P[:,1]-1.573)/.036)**2+((P[:,2]+.006)/.026)**2)) for s_ in (1,-1)); _h=np.where(hw>.35,np.clip((P[:,1]-hairline(P)+.001)/.016,0,1),0)*(1-np.clip(_ear*2.2,0,1)); P=P+nn*(_h*.0008)[:,None]; nn=nrm(P)
+_ear=sum(np.exp(-(((P[:,0]-s_*.079)/.014)**2+((P[:,1]-1.573)/.036)**2+((P[:,2]+.006)/.026)**2)) for s_ in (1,-1)); _h=np.where(hw>.35,np.clip((P[:,1]-hairline(P)+.001)/.016,0,1),0)*(1-np.clip(_ear*2.2,0,1)); _h=_h*0
 # ---- paint, texel by texel ----
 R=2048; tU=tri(UQ2); pos=np.zeros((R,R,3),np.float32); nor=np.zeros((R,R,3),np.float32); aux=np.zeros((R,R,7),np.float32); cov=np.zeros((R,R),bool)
 Pref=np.load('raw/Pref.npy'); at=np.c_[hw,arm,fing,face,Pref]
@@ -102,27 +102,27 @@ fm=hw_>.35; x,y,zf=pf[:,0],pf[:,1],pf[:,2]; ax=np.abs(x); front=fm&(nr[:,2]>-.05
 wob=noise(p,260)*.0016-.0008
 # lips
 MY,MX=1.5123,.0258; t=np.clip(ax/MX,0,1); up=.0103*(1-t**2.2)-.0016*np.exp(-(ax/.004)**2)+.0004; dn=.0098*(1-t**2.6)+.0004
-dl=np.where(y>MY,up-(y-MY),dn-(MY-y)); lip=np.where(front&(ax<MX+.002),sm(-.0011,.0013,dl+wob*.5),0); mixc([200,108,100],lip*.68); mixc([112,58,52],np.where(front&(ax<MX),np.exp(-((y-MY)/.0011)**2),0)*.6)
-lipl=noise(np.c_[x*3,y*.3,zf*.3],700)-.5; col+=(lip*lipl*22)[:,None]
+dl=np.where(y>MY,up-(y-MY),dn-(MY-y)); lip=np.where(front&(ax<MX+.002),sm(-.0011,.0013,dl+wob*.5),0); mixc([204,128,112],lip*.34); mixc([112,58,52],np.where(front&(ax<MX),np.exp(-((y-MY)/.0011)**2),0)*.42)
+lipl=noise(np.c_[x*3,y*.3,zf*.3],700)-.5; col+=(lip*lipl*9)[:,None]
 # nostrils, inner corner of the eye, lids
 mixc([96,52,46],np.where(front,np.exp(-(((ax-.0072)/.0036)**2+((y-1.5432)/.0026)**2)),0)*sm(.0,.5,-nr[:,1])*.8)
 ex,ey=.03354,1.5907; dx_,dy_=ax-ex,y-ey; print('eye',ex,ey)
-mixc([206,140,122],np.where(front,np.exp(-((dx_/.017)**2+((dy_+.001)/.0095)**2)),0)*.38)
-lidu=ey+.0052*(1-np.clip(np.abs(dx_)/.0145,0,1)**2)-.0004+.08*dx_; mixc([44,30,26],np.where(front&(np.abs(dx_)<.0145),np.exp(-((y-lidu-.0004)/.0011)**2),0)*.8); lidd=ey-.0046*(1-np.clip(np.abs(dx_)/.0138,0,1)**2)+.05*dx_; mixc([92,60,52],np.where(front&(np.abs(dx_)<.0135),np.exp(-((y-lidd)/.0009)**2),0)*.4)
+mixc([206,140,122],np.where(front,np.exp(-((dx_/.017)**2+((dy_+.001)/.0095)**2)),0)*.12)
+lidu=ey+.0052*(1-np.clip(np.abs(dx_)/.0145,0,1)**2)-.0004+.08*dx_; mixc([120,76,60],np.where(front&(np.abs(dx_)<.0145),np.exp(-((y-lidu-.0004)/.0011)**2),0)*.35); lidd=ey-.0046*(1-np.clip(np.abs(dx_)/.0138,0,1)**2)+.05*dx_; mixc([92,60,52],np.where(front&(np.abs(dx_)<.0135),np.exp(-((y-lidd)/.0009)**2),0)*.15)
 # brows: many short strokes on a front projection
 S0=3000; W0=.2; im=Image.new('L',(S0,S0),0); dr=ImageDraw.Draw(im); px=lambda X_,Y_:((X_+W0/2)/W0*S0,(1.575+W0/2-Y_)/W0*S0)
 for s_ in(1,-1):
     for k in range(560):
         u=rng.random(); bx=.0125+u*.037; cen=1.6095+.0062*np.sin(np.clip(u*1.25,0,1)*np.pi*.62)-.0095*max(0,u-.62)**1.5*2; th=.0043*(1-.72*u**1.6)*(.55+.45*min(1,u*7)); by=cen+rng.normal()*th*.45
         an=np.deg2rad((74-88*min(1,u*1.5))+rng.normal()*13); L_=.0052+rng.random()*.0035; a_=px(s_*bx,by); b_=px(s_*(bx+np.cos(an)*L_),by+np.sin(an)*L_); dr.line([a_,b_],fill=int(150+90*rng.random()),width=2)
-im=np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))).astype(np.float32)/255; bx_,by_=px(x,y); br=np.where(front,ndi.map_coordinates(im,[by_,bx_],order=1,mode='constant'),0); mixc([38,27,23],np.clip(br*1.15,0,.84))
+im=np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))).astype(np.float32)/255; bx_,by_=px(x,y); br=np.where(front,ndi.map_coordinates(im,[by_,bx_],order=1,mode='constant'),0)*0; mixc([38,27,23],np.clip(br*1.15,0,.84))
 # scalp: cropped hair with a natural hairline
 th_=np.arctan2(ax,zf-.005); hl=np.interp(th_,[0,.5,.8,1.05,1.3,1.55,1.8,2.2,3.2],[1.659,1.657,1.648,1.637,1.606,1.6,1.59,1.535,1.5]); hl=hl+(fbm(p,95)-.5)*.013+(noise(p,900)-.5)*.004
 earz=sum(np.exp(-(((x-s_*.079)/.012)**2+((y-1.573)/.034)**2+((zf+.006)/.024)**2)) for s_ in(1,-1)); hair=np.where(fm,sm(-.006,.011,y-hl),0)*(1-np.clip(earz*2.4,0,1))
 side=np.where(fm&(ax>.055)&(zf>-.002)&(zf<.027)&(y>1.565)&(y<1.612),sm(-.002,.006,np.minimum(.0075-np.abs(zf-.0125),y-1.567)),0)*.75; hair=np.maximum(hair,side*(1-np.clip(earz*2.6,0,1)))
-hn1=noise(p,1500,1); hn2=noise(p,3100,2); hd_=np.clip(hair*1.7-.9*(1-hair)*hn1,0,1); mixc(np.array([33,25,22]),np.clip(hd_*(.80+.16*hn1),0,.95)); col+=(hair*(hn2-.5)*20)[:,None]
+hair=hair*0; hn1=noise(p,1500,1); hn2=noise(p,3100,2); hd_=np.clip(hair*1.7-.9*(1-hair)*hn1,0,1); mixc(np.array([33,25,22]),np.clip(hd_*(.80+.16*hn1),0,.95)); col+=(hair*(hn2-.5)*20)[:,None]
 # shaved beard shadow
-bd=np.where(fm&(zf>.0),1,0)*np.clip(sm(1.536,1.515,y)+np.exp(-((y-1.5275)/.006)**2)*(ax<.03)*1.,0,1)*sm(1.462,1.476,y)*sm(-.005,.02,zf); bd*=1-lip; mixc([150,122,112],bd*(.07+.08*noise(p,1700,2)))
+bd=np.where(fm&(zf>.0),1,0)*np.clip(sm(1.536,1.515,y)+np.exp(-((y-1.5275)/.006)**2)*(ax<.03)*1.,0,1)*sm(1.462,1.476,y)*sm(-.005,.02,zf); bd*=1-lip; mixc([150,122,112],bd*0)
 # nails
 nail=np.zeros(len(p)); rim=np.zeros(len(p)); free=np.zeros(len(p))
 for S in('l','r'):
@@ -161,37 +161,8 @@ for a in TT:
 fc=fp>-5; idx2=np.nonzero(fc); p=fpos[idx2]; nr=fnor[idx2]; nr/=np.maximum(np.linalg.norm(nr,axis=1,keepdims=True),1e-6); hw_,arm_,fg_,fc_=faux[idx2].T[:4]; pf=faux[idx2][:,4:]
 exec(PAINT)
 im3=np.zeros((H2,W2,4),np.float32); im3[idx2]=np.c_[np.clip(col,0,255),mat]; _,(iy,ix_)=ndi.distance_transform_edt(~fc,return_indices=True); im3=im3[iy,ix_]; q_=Image.fromarray(im3[:,:,:3].astype(np.uint8)); q_.putalpha(Image.fromarray(im3[:,:,3].astype(np.uint8))); q_.save('/home/claude/bodyscan/textures/face.webp',quality=88,alpha_quality=90,method=6); q_.convert('RGB').save('raw/face.png')
-# ---- hair: a textured crop, short at the sides ----
-hr=np.random.default_rng(11); tri3=P[TT]; hv_=_h[TT].min(1); area=np.linalg.norm(np.cross(tri3[:,1]-tri3[:,0],tri3[:,2]-tri3[:,0]),axis=1)*(hv_>.25)*(hw[TT].min(1)>.5)
-cen=tri3.mean(1); ctr=np.array([0,1.615,-.012]); topness=lambda q:sm(1.628,1.664,q[:,1]-.10*np.clip(-(q[:,2]+.035),0,1)); w_=area*(.75+.9*topness(cen)); n_h=11000
-pick=hr.choice(len(TT),n_h,p=w_/w_.sum()); b1=hr.random((n_h,2)); fl=b1.sum(1)>1; b1[fl]=1-b1[fl]; bc=np.c_[1-b1.sum(1),b1]; root=(bc[:,:,None]*tri3[pick]).sum(1); rn=(bc[:,:,None]*nn[TT[pick]]).sum(1); rn/=np.linalg.norm(rn,axis=1,keepdims=True)
-tp=topness(root); frontness=sm(-.03,.07,root[:,2]); down=np.array([0,-1.,-.25]); L_=(.006+.027*tp*(.70+.45*frontness))*(.88+.24*hr.random(n_h)); L_=np.where(tp<.04,.0045+.004*sm(1.57,1.63,root[:,1]),L_)
-flow_top=np.stack([.95+0*tp,.10+.30*frontness,.10+.35*frontness],1); flow_side=np.c_[np.zeros(n_h),-np.ones(n_h),-.35*np.ones(n_h)]; flow=flow_top*tp[:,None]+flow_side*(1-tp[:,None]); flow-=rn*(flow*rn).sum(1,keepdims=True)*(1-.55*tp[:,None]); flow/=np.linalg.norm(flow,axis=1,keepdims=True)
-cl=hr.choice(n_h,620,replace=False); _,ci=cKDTree(root[cl]).query(root); lead=cl[ci]; jit=hr.normal(size=(n_h,3)); cj=hr.normal(size=(620,3))[ci]
-S_n=5; pts=[root]; d=rn*(.42+.10*tp[:,None])+flow*(.80+.10*tp[:,None])+jit*.05+cj*.07*tp[:,None]; d/=np.linalg.norm(d,axis=1,keepdims=True)
-sk_=cKDTree(P); 
-for k in range(1,S_n):
-    q_=pts[-1]+d*(L_/(S_n-1))[:,None]; _,ii=sk_.query(q_); h_=((q_-P[ii])*nn[ii]).sum(1); need=.0010+.0060*tp*np.minimum(1,k/2)*(.55+.9*frontness); q_=q_+nn[ii]*np.clip(need-h_,0,.01)[:,None]; pts.append(q_)
-    d=d+flow*.55-rn*.10+cj*.04*tp[:,None]+jit*.02-np.array([0,.09,0])*(k*.5)*tp[:,None]; d/=np.linalg.norm(d,axis=1,keepdims=True)
-pts=np.stack(pts,1); k_=np.linspace(0,1,S_n)[None,:,None]; pts=pts+(pts[lead]-root[lead][:,None]+root[:,None]-pts)*k_*(.45*tp)[:,None,None]+(root[lead]-root)[:,None]*(k_**2)*(.38*tp)[:,None,None]
-def ribbons(pts,nrmv,w0,shade):
-    n_,m=pts.shape[:2]; tg=np.gradient(pts,axis=1); tg/=np.maximum(np.linalg.norm(tg,axis=2,keepdims=True),1e-9); a_=np.cross(tg,nrmv[:,None]+hr.normal(size=(n_,1,3))*.35); a_/=np.maximum(np.linalg.norm(a_,axis=2,keepdims=True),1e-9); ta=np.linspace(1,.12,m)[None,:,None]**.7*np.reshape(w0,(-1,1,1))
-    Vv=np.stack([pts-a_*ta,pts+a_*ta],2).reshape(-1,3); T_=[]; o=(np.arange(n_)*m*2)[:,None]
-    for k in range(m-1): b_=2*k; T_+=[o+[b_,b_+1,b_+2],o+[b_+1,b_+3,b_+2]]
-    N_=nrmv[:,None,:]*1.+a_*.25; N_=np.repeat(N_/np.linalg.norm(N_,axis=2,keepdims=True),2,axis=1).reshape(-1,3); A_=np.repeat(shade,2,axis=1).reshape(-1); return Vv,np.concatenate(T_),N_,A_
-long=tp>.12; sh=lambda a,m,t_:np.clip((.30+.70*np.linspace(0,1,m)[None]**.8)*(.80+.35*a[:,None]),0,1)
-r1=ribbons(pts[long],rn[long],.00050+.00015*hr.random(long.sum()),sh(hr.random(long.sum()),S_n,0)); r2=ribbons(pts[~long][:,[0,2,4]],rn[~long],.00040*np.ones((~long).sum()),sh(hr.random((~long).sum()),3,0)*.85+.1)
-# lashes grow from MakeHuman's own lash strips
-lr=[];ln=[]
-for g_ in [k for k in np.unique(G) if 'eyelashes' in k]:
-    q4=F[G==g_]; e_=eL if '-l-' in g_ else eR; tb=cKDTree(P[(hw>.5)]); up='-1' in g_[-2:]
-    for f_ in q4:
-        c4=X[f_]; dd_=tb.query(c4)[0]; ed=min(range(4),key=lambda k:dd_[k]+dd_[(k+1)%4]); a0,a1,b1_,b0=c4[ed],c4[(ed+1)%4],c4[(ed+2)%4],c4[(ed+3)%4]
-        for u_ in hr.random(3 if up else 1): r0=a0*(1-u_)+a1*u_; t0=b0*(1-u_)+b1_*u_; dv_=t0-r0; Lh=(.0062 if up else .0028); dv_=dv_/max(np.linalg.norm(dv_),1e-6)*Lh*(.8+.35*hr.random()); mdl=r0+dv_*.55+np.array([0,-.0008 if up else .0004,.0006]); lr.append([r0,mdl,r0+dv_]); ln.append([0,.2,1.])
-lr=np.array(lr); r3=ribbons(lr,np.array(ln),.00008*np.ones(len(lr)),np.zeros((len(lr),3))+.16); print('lashes',len(lr),'strands',n_h)
-VV=[];TTT=[];NN=[];AA=[];o=0
-for a_,b_,c_,d_ in(r1,r2): VV.append(a_);TTT.append(b_+o);NN.append(c_);AA.append(d_);o+=len(a_)
-np.savez('raw/hair3.npz',v=np.concatenate(VV).astype(np.float32),t=np.concatenate(TTT).astype(np.uint32),n=np.concatenate(NN).astype(np.float32),a=np.concatenate(AA).astype(np.float32)); print('hair tris',sum(len(t) for t in TTT))
+from scipy.spatial import cKDTree
+import trimesh
 # ---- ambient occlusion, then split at texture seams ----
 tm2=trimesh.Trimesh(P,TT,process=False); occ=np.zeros(len(P)); K=96
 for k in range(K):

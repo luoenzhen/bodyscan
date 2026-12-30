@@ -69,14 +69,12 @@ const SURF = {
     sH = mix(-(smoothstep(.45,.95,p1)*.000075*a1 + p2*.00004*a2) + p3*.00012*fade(w,330.), knit*.00022, cloth) * (1.-nail) + hair*(p2*.00035*a2 + p1*.0003*a1);
     if (hair > .02) { vec3 cr = vP - vec3(.006,1.706,-.035); float an = atan(cr.x, cr.z), rr = length(cr); float st = vn(vec3(an*150., rr*170., 2.))*.55 + vn(vec3(an*340., rr*300., 6.))*.45; float fa = fade(w*.9, 900.); diffuseColor.rgb *= mix(1., mix(.62 + st*.85, 1., 1.-fa), hair); sH += hair*st*.00075*fa; }
     sR = mix(mix(.52 + p3*.24, .78, hair), .93, cloth); sR = mix(sR, .28, nail); sC = nail*.5; if (sD > .5) { sH = p3*.00005; sR = .40 + p3*.12; sC = .42; }`,
-  hair: /* glsl */`
-    float st = vn(vP*vec3(900.,260.,900.)), hl = smoothstep(.35,1.,vA.y); vec3 c = mix(vec3(.012,.007,.005), vec3(.085,.046,.026), hl*(.55+st*.75)); if (vA.y < .2) c = vec3(.010,.007,.006);
-    diffuseColor.rgb = c; sH = 0.; sR = .62 + st*.14; sC = 0.;`,
+  // Sculpted eyes: the same material as the face, with a shallow iris.
   eye: /* glsl */`
-    vec3 q = vP - (vP.x > 0. ? uEye[0] : uEye[1]); vec3 u = normalize(q); vec3 fw = normalize(vec3(vP.x > 0. ? -.085 : .085,-.035,1.)); float r = acos(clamp(dot(u,fw),-1.,1.)); float an = atan(u.y,u.x);
-    float ir = .475, pu = .165; vec3 c = mix(vec3(.86,.84,.82), vec3(.72,.45,.40), smoothstep(.75,1.25,r)*.6);
-    float st = vn(vec3(u.xy*70.,1.))*.35 + vn(vec3(an*30.,r*9.,4.))*.65; vec3 iris = mix(vec3(.10,.048,.020), vec3(.42,.22,.085), st*smoothstep(pu,ir*.8,r)); iris *= 1.-smoothstep(ir*.78,ir,r)*.75;
-    c = mix(iris, c, smoothstep(ir-.022,ir+.03,r)); c = mix(vec3(.004), c, smoothstep(pu-.02,pu+.02,r)); c *= mix(.45,1.,smoothstep(.0062,.0018,q.y)); vec3 gl = normalize(vec3(-.16,.20,1.)); c += vec3(.9)*smoothstep(.055,.03,acos(clamp(dot(u,gl),-1.,1.))); diffuseColor.rgb = c; sH = 0.; sR = .22; sC = 1.; vA2 = 1.; if (uDoll > .5) { float e = smoothstep(ir+.03,ir,r); diffuseColor.rgb = vec3(.66,.42,.17)*(1.-e*.45)*(1.-.6*smoothstep(pu+.03,pu,r)); sR = .4; sC = .4; }`,
+    vec3 q = vP - (vP.x > 0. ? uEye[0] : uEye[1]); vec3 u = normalize(q); vec3 fw = normalize(vec3(vP.x > 0. ? -.085 : .085,-.035,1.)); float r = acos(clamp(dot(u,fw),-1.,1.));
+    float ir = .47, pu = .17, e = smoothstep(ir+.03,ir-.03,r), rg = exp(-pow((r-ir)/.045,2.));
+    vec3 c = mix(vec3(.80,.52,.38)*uTone, vec3(.66,.42,.17), step(.5,uDoll)); c *= (1.-e*.16)*(1.-rg*.22)*(1.-.35*smoothstep(pu+.03,pu-.02,r)); c *= mix(.55,1.,smoothstep(.0068,.0020,q.y));
+    diffuseColor.rgb = c; sH = 0.; sR = .42; sC = .45; vA2 = 1.;`,
 };
 // cells per metre, cell darkness, vessels, mottling scale | mottling amount, fine bump, cell bump, vessel scale
 const ORG = {
@@ -87,7 +85,7 @@ const ORG = {
   diaphragm: ['#97352b', [0, 0, 0, 40], [.3, .0003, 0, 60], '#7a251e'], oesophagus: ['#b4685a', [0, 0, .4, 60], [.4, .0004, 0, 150], '#94483d'], appendix: ['#b8604e', [0, 0, .5, 60], [.4, .0004, 0, 200], '#94483d'], tonsils: ['#b9574e', [500, .25, .3, 60], [.4, .0005, .0005, 180], '#9a3b36'], eyes: ['#efe9e0', [0, 0, .5, 60], [.1, 0, 0, 260], '#d9b8ae'],
 };
 export const TONES = [[1.04, 1.03, 1.02], [.86, .755, .675], [.60, .46, .365], [.36, .25, .195]];
-const shared = { uDoll: { value: 0 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uEye: { value: [new T.Vector3(0.02904, 1.59717, 0.07472), new T.Vector3(-0.02904, 1.59717, 0.07472)] } };
+const shared = { uDoll: { value: 0 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uEye: { value: [new T.Vector3(0.02925, 1.59710, 0.07461), new T.Vector3(-0.02925, 1.59710, 0.07461)] } };
 export const setOpen = (on) => { shared.uOpen.value = on ? 1 : 0; };
 export const setDoll = (on) => { shared.uDoll.value = on ? 1 : 0; };
 export const setTone = (i) => shared.uTone.value.fromArray(TONES[i] || TONES[1]);
@@ -102,13 +100,13 @@ export async function loadSkin(aniso) { [shared.tSkin.value, shared.tFace.value]
 export const colorOf = (layer, g) => (layer === 'organ' ? ORG[g]?.[0] || '#c77766' : layer === 'vessel' ? (g === 'veins' ? '#2f6fc4' : '#d4281f') : { muscle: '#b04434', bone: '#e0cda4', nerve: '#f0c04a', skin: '#ffffff' }[layer]);
 
 export function tissue(layer, g, clip) {
-  const kind = layer === 'skin' ? (g === 'eyeball' ? 'eye' : g === 'hair' ? 'hair' : 'skin') : layer === 'muscle' || g === 'diaphragm' ? 'muscle' : layer === 'bone' ? 'bone' : layer === 'organ' ? 'organ' : 'tube';
+  const kind = layer === 'skin' ? (g === 'eyeball' ? 'eye' : 'skin') : layer === 'muscle' || g === 'diaphragm' ? 'muscle' : layer === 'bone' ? 'bone' : layer === 'organ' ? 'organ' : 'tube';
   const o = ORG[g] || ORG.stomach;
   const m = new T.MeshPhysicalMaterial({ vertexColors: true, metalness: 0, roughness: .5, clearcoat: kind === 'skin' ? 0.001 : .5, clearcoatRoughness: kind === 'eye' ? .04 : kind === 'bone' ? .45 : .24, side: T.DoubleSide, envMapIntensity: 1 });
   m.clippingPlanes = clip.planes; m.clipIntersection = clip.outer; m.clipShadows = true;
   const u = { uMix: { value: 0 }, uTo: { value: new T.Color() }, uCol2: { value: new T.Color(o[3]) }, uO: { value: new T.Vector4(...(kind === 'bone' ? [g === 'joints' || g === 'discs' ? 1 : 0, 0, 0, 0] : o[1])) }, uQ: { value: new T.Vector4(...o[2]) }, uLift: { value: 0 }, ...shared };
   m.userData.u = u; m.userData.kind = kind;
-  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; float sD; uniform vec3 uTone; uniform vec2 uBand; float sS;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; float vA2;' : '';
+  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; float sD; uniform vec3 uTone; uniform vec2 uBand; float sS;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; uniform vec3 uTone; float vA2;' : '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aX; attribute vec2 aA; varying vec3 vP; varying vec3 vX; varying vec2 vA;${kind === 'skin' ? ' varying float vF; varying float vW; attribute float aW;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vX = aX; vA = aA;${kind === 'skin' ? ' vF = normal.z; vW = aW;' : ''}`);
@@ -117,7 +115,7 @@ export function tissue(layer, g, clip) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(sR, .62, uMix*.7), .08, 1.);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = clamp(sC*(1.-uMix*.6), 0., 1.);')
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n float oc = pow(clamp(sAO,0.,1.), 1.25); reflectedLight.indirectDiffuse *= oc; reflectedLight.directDiffuse *= mix(.55, 1., oc); reflectedLight.indirectSpecular *= oc${kind === 'eye' ? '*.12' : kind === 'hair' ? '*.22' : ''}; reflectedLight.directSpecular *= mix(.25,1.,oc)${kind === 'hair' ? '*.3' : ''}; clearcoatSpecularIndirect *= oc${kind === 'eye' ? '*.10' : ''}; clearcoatSpecularDirect *= mix(.3,1.,oc);`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n float oc = pow(clamp(sAO,0.,1.), 1.25); reflectedLight.indirectDiffuse *= oc; reflectedLight.directDiffuse *= mix(.55, 1., oc); reflectedLight.indirectSpecular *= oc${kind === 'eye' ? '*.12' : ''}; reflectedLight.directSpecular *= mix(.25,1.,oc); clearcoatSpecularIndirect *= oc${kind === 'eye' ? '*.10' : ''}; clearcoatSpecularDirect *= mix(.3,1.,oc);`)
       .replace('#include <opaque_fragment>', `${kind === 'skin' ? `
         #if NUM_DIR_LIGHTS > 0
         { float nl = dot(sN, directionalLights[0].direction), wr = clamp((nl+.42)/1.42,0.,1.), sc = max(0., wr*wr - max(nl,0.)*.72); vec3 vd = normalize(vViewPosition); float rimS = pow(1.-abs(dot(sN,vd)),3.);
