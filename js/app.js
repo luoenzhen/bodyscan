@@ -12,7 +12,7 @@ const main = document.getElementById('main'), head = document.getElementById('he
 const dark = matchMedia('(prefers-color-scheme: dark)');
 let first = true, tab = '/', wasPlay = false;
 
-function theme() { const m = store.theme === 'auto' ? (dark.matches ? 'dark' : 'light') : store.theme; document.documentElement.dataset.mode = m; document.querySelector('meta[name=theme-color]').content = m === 'dark' ? '#0c1f19' : '#fbfcfa'; Body.setTheme(m === 'dark'); }
+function theme() { const m = store.theme === 'auto' ? (dark.matches ? 'dark' : 'light') : store.theme; document.documentElement.dataset.mode = m; document.querySelector('meta[name=theme-color]').content = m === 'dark' ? '#081312' : '#eef4f5'; Body.setTheme(m === 'dark'); }
 dark.addEventListener('change', theme);
 
 const mark = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 32 32'); s.setAttribute('class', 'mark'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<rect width="32" height="32" rx="7" fill="#a9cfbf"/><g fill="#0d2b23"><circle cx="16" cy="7.600" r="3.400"/><path d="M8.500 12.200h15a1.800 1.800 0 0 1 1.800 1.800v.8H6.700V14a1.800 1.800 0 0 1 1.800-1.800ZM11 19h10v8.200a1.300 1.300 0 0 1-1.300 1.300h-1.500a1.300 1.300 0 0 1-1.300-1.300V24h-1.800v3.200a1.300 1.300 0 0 1-1.300 1.300h-1.500a1.300 1.300 0 0 1-1.300-1.300Z"/></g><path fill="#c2362b" d="M3 15.400h26v3H3z"/>'; return s; };

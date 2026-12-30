@@ -1,0 +1,19 @@
+import io,json; from PIL import Image,ImageChops; from playwright.sync_api import sync_playwright; from shoot import serve,ARGS
+base=serve(); R=[]; ok=lambda n,c,x='':(R.append(bool(c)),print(('PASS ' if c else 'FAIL ')+n,x if not c else '',flush=True))
+CON="""()=>{const lum=c=>{const v=c.map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]},P=s=>(s.match(/[\\d.]+/g)||[]).map(Number);const root=document.documentElement.dataset.mode==='light'?[223,233,239]:[23,44,68];const bad=[];
+ for(const e of document.querySelectorAll('#head a,#head button,#tabs a,.panel *,.peel button,.stage-tools button,.view *')){if(!e.offsetParent||![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;const r=e.getBoundingClientRect();if(r.width<2||r.bottom<0||r.top>innerHeight)continue;let bg=null,a=e,st=[];while(a&&a!==document.documentElement){const s=getComputedStyle(a),c=P(s.backgroundColor);if(s.backgroundImage!=='none'&&!st.length&&a!==document.body&&!a.matches('#head,.banner')){st=null;break}if(c.length&&(c[3]??1)>0)st.push(c);if((c[3]??1)===1&&c.length)break;a=a.parentElement}if(!st)continue;const paged=document.body.dataset.scr==='page';bg=st.length&&(st.at(-1)[3]??1)===1?st.pop().slice(0,3):root;for(const c of st.reverse()){const k=c[3]??1;bg=bg.map((x,i)=>x*(1-k)+c[i]*k)}const cs=getComputedStyle(e);if(cs.fontSize==='0px'||cs.opacity<.1)continue;const f=P(cs.color),L1=lum(f),L2=lum(bg),C=(Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05);if(C<3.9)bad.push([e.textContent.trim().slice(0,18),C.toFixed(1),cs.color,bg.map(Math.round).join()])}return bad.slice(0,6)}"""
+with sync_playwright() as p:
+    b=p.chromium.launch(args=ARGS)
+    for w,h,t in((1200,740,False),(390,780,True)):
+        c=b.new_context(viewport=dict(width=w,height=h),has_touch=t,is_mobile=t,color_scheme='light',reduced_motion='reduce',service_workers='block'); g=c.new_page(); er=[]; g.on('pageerror',lambda e:er.append(str(e))); g.on('console',lambda m:m.type=='error' and er.append(m.text[:300])); g.goto(base); g.wait_for_function("window.__body&&__body.layers.skin&&__body.layers.organ",timeout=90000); g.wait_for_timeout(1500); T='phone ' if t else 'desktop '
+        mode=lambda:g.evaluate("document.documentElement.dataset.mode"); shot=lambda:Image.open(io.BytesIO(g.screenshot(timeout=60000))).convert('RGB')
+        ok(T+'opens dark for a new visitor',mode()=='dark')
+        for r in['','body/muscles','body/vessels','muscle/quads','quiz','guides','move','aid','me','tcm','tcm/p/ST36','tcm/theory','organ/heart']:
+            g.evaluate(f"location.hash='#/{r}'"); g.wait_for_timeout(1300); a=shot(); m=mode(); k=g.evaluate(CON); vis=g.is_visible('.themebtn')
+            if vis: g.click('.themebtn')
+            else: g.evaluate("document.querySelector('.themebtn').click()")
+            g.wait_for_timeout(1300); z=shot(); hist=ImageChops.difference(a,z).convert('L').histogram(); pc=100*sum(hist[25:])/(a.size[0]*a.size[1]); k2=g.evaluate(CON); ok(f'{T}{r or "home"}: {m} to {mode()}, {pc:.0f}% of the screen changes',mode()!=m and pc>45,pc); ok(f'{T}{r or "home"}: text readable in both',not k and not k2,(m,k,mode(),k2))
+        g.evaluate("location.hash='#/'"); g.wait_for_timeout(500); m=mode(); g.reload(); g.wait_for_timeout(1500); ok(T+'choice kept after reload',mode()==m)
+        g.evaluate("location.hash='#/me/settings'"); g.wait_for_timeout(400); g.click('text=Match device'); g.wait_for_timeout(400); ok(T+'match device follows a light device',mode()=='light'); g.emulate_media(color_scheme='dark'); g.wait_for_timeout(300); ok(T+'and a dark one',mode()=='dark'); g.reload(); g.wait_for_timeout(1200); ok(T+'match device is remembered',g.evaluate("JSON.parse(localStorage['bodyscan.v1']).theme")=='auto'); ok(T+'no errors',not er,er[:3]); c.close()
+    b.close()
+print('RESULT',sum(R),'of',len(R))

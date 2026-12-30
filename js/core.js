@@ -6,10 +6,11 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
 const url = new URL(location.href);
 const guessLang = () => (/^zh/i.test((navigator.languages || [navigator.language])[0] || '') ? 'zh' : 'en');
 const guessRegion = () => { let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* old browser */ } return (REGIONS.find((r) => r.tz.test(tz)) || REGIONS[0]).id; };
-export const store = { theme: 'auto', units: 'metric', voice: true, saved: [], log: [], card: {}, sessions: [], best: {}, ...read() };
+export const store = { theme: 'dark', units: 'metric', voice: true, saved: [], log: [], card: {}, sessions: [], best: {}, ...read() };
 const asked = url.searchParams.get('lang');
 store.lang = asked === 'zh' || asked === 'en' ? asked : store.lang || guessLang();
 store.region ||= guessRegion();
+if (store.theme === 'auto' && !store.t2) store.theme = 'dark'; store.t2 = 1; // the first versions stored "auto" without being asked
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch { return false; } }
 
 export const L = (p) => (p == null ? '' : typeof p === 'string' ? p : p[store.lang === 'zh' ? 1 : 0]);

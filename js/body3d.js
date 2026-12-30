@@ -1,7 +1,7 @@
 // The 3D body: layered anatomy, a movable scan window, picking and camera.
 import * as T from '../vendor/three-lite.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
-import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen, setDoll, setClock, setPx, glass, BLUE } from './tissue.js';
+import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen, setDoll, setClock, setPx, glass, BLUE, setLight } from './tissue.js';
 
 const HOT = new T.Color('#e0301c');
 const MUTE = { light: new T.Color('#8d8781'), dark: new T.Color('#6d6862') };
@@ -152,7 +152,7 @@ export class Body3D {
   }
 
   // ---------- state ----------
-  setTheme(dark) { this.dark = dark; this.scene.environmentIntensity = 0.95; this.floor.material.opacity = 0.5; this.apply(); }
+  setTheme(dark) { this.dark = dark; setLight(!dark); this.scene.environmentIntensity = 0.95; this.floor.material.opacity = 0.5; this.apply(); }
   setTone(i) { setTone(i); this.blue = i === BLUE; this.#lights(); this.poke(); }
   // The blue figure is lit from the viewer's right, with its outline drawn by the shader; natural skin and bronze keep the studio lights.
   #lights() { const clay = this.blue && this.mode !== 'tcm'; this.clay = clay; this.key.color.set(clay ? '#ffffff' : '#fff0e0'); this.key.intensity = clay ? 3.6 : 3.3; this.key.shadow.normalBias = clay ? 0.008 : 0.0035; }
@@ -227,7 +227,7 @@ export class Body3D {
     }
     // Vessels and nerves are shown inside a body of light.
     const line = [...on, ...key].some((x) => /^(vessel|nerve)\//.test(x)), lit = (mode === 'vessels' || mode === 'nerves') && !on.size && !hasKeys || (mode === 'organs' && line); if (this.alive !== (lit && !this.reduce)) { this.alive = lit && !this.reduce; this.tally = 0; }
-    for (const n of ['skin', 'bone']) if (this.shell?.[n]) { this.shell[n].visible = lit; for (const o of this.shell[n].children) o.material.color.set(n === 'skin' ? (mode === 'nerves' || [...on].some((x) => x.startsWith('nerve')) ? '#4f86d8' : '#5fa8ff') : '#a9c4d8'); }
+    for (const n of ['skin', 'bone']) if (this.shell?.[n]) { this.shell[n].visible = lit; for (const o of this.shell[n].children) o.material.blending = this.dark ? 2 : 1, o.material.color.set(n === 'skin' ? (mode === 'nerves' || [...on].some((x) => x.startsWith('nerve')) ? '#4f86d8' : '#5fa8ff') : '#a9c4d8'); }
     if (lit) { const keep = mode === 'nerves' || [...on].some((x) => x.startsWith('nerve')) ? ['brain'] : ['heart', 'kidneys', 'liver']; for (const [g, m] of Object.entries(L.organ?.parts || {})) { this.#look(m, { show: keep.includes(g), op: g === 'liver' ? 0.3 : 1 }); } if (L.bone) L.bone.group.visible = false; if (L.skin) L.skin.group.visible = false; for (const l of ['vessel', 'nerve']) for (const m of Object.values(L[l]?.parts || {})) if (m.visible && m.material.opacity === 1) m.material.userData.u.uLift.value = 0.14; }
     this.floor.visible = !lit; this.dimmed = lit;
     if (hasKeys) for (const k of sel.keys) this.#heat(k);

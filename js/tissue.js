@@ -96,7 +96,8 @@ const CLAY = /* glsl */`
 vec3 clayRamp(float v){ vec3 a = vec3(.0030,.0070,.052), b = vec3(.0085,.050,.180), c = vec3(.046,.208,.455), d = vec3(.180,.402,.655), e = vec3(.40,.62,.82);
   return v < .22 ? mix(a,b,v/.22) : v < .5 ? mix(b,c,(v-.22)/.28) : v < .8 ? mix(c,d,(v-.5)/.3) : mix(d,e,clamp((v-.8)/.3,0.,1.)); }`;
 export const TONES = [[1.04, 1.03, 1.02], [.86, .755, .675], [.60, .46, .365], [.36, .25, .195]];
-const shared = { uTime: { value: 0 }, uPx: { value: 0.0006 }, uDoll: { value: 0 }, uClay: { value: 1 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uEye: { value: [new T.Vector3(0.03395, 1.59309, 0.06821), new T.Vector3(-0.03395, 1.59309, 0.06821)] } };
+const shared = { uTime: { value: 0 }, uPx: { value: 0.0006 }, uDoll: { value: 0 }, uClay: { value: 1 }, uLight: { value: 0 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uEye: { value: [new T.Vector3(0.03395, 1.59309, 0.06821), new T.Vector3(-0.03395, 1.59309, 0.06821)] } };
+export const setLight = (on) => { shared.uLight.value = on ? 1 : 0; };
 export const setOpen = (on) => { shared.uOpen.value = on ? 1 : 0; };
 export const setClock = (t) => { shared.uTime.value = t; };
 export const setPx = (v) => { shared.uPx.value = v; };
@@ -121,7 +122,7 @@ export function tissue(layer, g, clip) {
   m.clippingPlanes = clip.planes; m.clipIntersection = clip.outer; m.clipShadows = true;
   const u = { uMix: { value: 0 }, uTo: { value: new T.Color() }, uCol2: { value: new T.Color(o[3]) }, uO: { value: new T.Vector4(...(kind === 'tube' ? [/vein/.test(g) ? 1 : layer === 'nerve' ? 2 : 0, /^fine/.test(g) ? 1 : 0, 0, 0] : kind === 'bone' ? [g === 'joints' || g === 'discs' ? 1 : 0, 0, 0, 0] : o[1])) }, uQ: { value: new T.Vector4(...o[2]) }, uLift: { value: 0 }, ...shared };
   m.userData.u = u; m.userData.kind = kind;
-  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; uniform float uClay; float sD; uniform vec3 uTone; uniform vec2 uBand; float sS; float sKeep = 0.; float sCloth = 0.;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; uniform float uClay; uniform vec3 uTone; float vA2; float sKeep = 0.; float sCloth = 0.;' : kind === 'tube' ? 'uniform float uTime; varying float vThin; vec3 sE;' : '';
+  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; uniform float uClay; uniform float uLight; float sD; uniform vec3 uTone; uniform vec2 uBand; float sS; float sKeep = 0.; float sCloth = 0.;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; uniform float uClay; uniform float uLight; uniform vec3 uTone; float vA2; float sKeep = 0.; float sCloth = 0.;' : kind === 'tube' ? 'uniform float uTime; varying float vThin; vec3 sE;' : '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aX; attribute vec2 aA; varying vec3 vP; varying vec3 vX; varying vec2 vA;${kind === 'skin' ? ' varying float vF; varying float vW; attribute float aW;' : kind === 'tube' ? ' varying float vThin; uniform float uPx; uniform vec4 uO;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vX = aX; vA = aA;${kind === 'skin' ? ' vF = normal.z; vW = aW;' : kind === 'tube' ? ' { float need = uPx * length(cameraPosition - (modelMatrix*vec4(position,1.))  .xyz) * (uO.y > .5 ? .40 : .60), rr = max(aX.y, need); transformed += normal*(rr-aX.y); vThin = aX.y/rr; }' : ''}`);
@@ -134,7 +135,7 @@ export function tissue(layer, g, clip) {
       .replace('#include <opaque_fragment>', `${kind === 'skin' ? `
         #if NUM_DIR_LIGHTS > 0
         { float nl = dot(sN, directionalLights[0].direction), wr = clamp((nl+.42)/1.42,0.,1.), sc = max(0., wr*wr - max(nl,0.)*.72); vec3 vd = normalize(vViewPosition); float rimS = pow(1.-abs(dot(sN,vd)),3.);
-          outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(.42,.13,.065) * sc * sS * oc * .85; outgoingLight += diffuseColor.rgb*vec3(.55,.22,.14)*rimS*.22*sS*oc; float glow = smoothstep(.45,1.,1.-abs(dot(sN,vd))) * smoothstep(.70,.95,sAO) * smoothstep(-.75,.05,sN.y); outgoingLight += mix(diffuseColor.rgb, vec3(1.), .35) * vec3(1.05,1.,.96) * glow*glow * .75 * oc; }
+          outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(.42,.13,.065) * sc * sS * oc * .85; outgoingLight += diffuseColor.rgb*vec3(.55,.22,.14)*rimS*.22*sS*oc; float glow = smoothstep(.45,1.,1.-abs(dot(sN,vd))) * smoothstep(.70,.95,sAO) * smoothstep(-.75,.05,sN.y); outgoingLight += mix(diffuseColor.rgb, vec3(1.), .35) * vec3(1.05,1.,.96) * glow*glow * .75 * oc * (1.-uLight*.85); }
         #endif` : ''}
         ${kind === 'tube' ? 'outgoingLight += sE * (1.-uMix);' : ''}
         outgoingLight += diffuseColor.rgb * uLift;\n#include <opaque_fragment>${kind === 'skin' || kind === 'eye' ? `
@@ -142,7 +143,7 @@ export function tissue(layer, g, clip) {
         if (clay) { vec3 vd = normalize(vViewPosition); float nv = abs(dot(sN,vd)), oc = pow(clamp(sAO,0.,1.),1.1); float key = reflectedLight.directDiffuse.g / max(diffuseColor.g,.02);
           float v = key*.74 + (.06 + .10*sN.y + .05*sN.z)*oc; clayC = clayRamp(v);
           float sp = pow(max(dot(sN, normalize(normalize(vec3(.35,.55,.75)) + vd)),0.), 26.); clayC += vec3(.30,.42,.50)*sp*.10*smoothstep(.1,.6,key);
-          float edge = ${kind === 'eye' ? '0.' : 'smoothstep(.46,.93,1.-nv) * smoothstep(.62,.92,sAO) * smoothstep(-.85,-.25,sN.y)'}; clayC = mix(clayC, vec3(.66,.86,1.), edge*.95);
+          float edge = ${kind === 'eye' ? '0.' : 'smoothstep(.46,.93,1.-nv) * smoothstep(.62,.92,sAO) * smoothstep(-.85,-.25,sN.y)'}; clayC = mix(clayC, uLight > .5 ? clayRamp(v*.62) : vec3(.66,.86,1.), edge*(uLight > .5 ? .70 : .95)); // white outline on the dark stage, a deeper blue one on the light stage
           clayC = mix(clayC, clayC*.72, sCloth*.0); }` : ''}`)
       .replace('#include <tonemapping_fragment>', kind === 'skin' || kind === 'eye' ? `#include <tonemapping_fragment>\n if (uClay > .5 && uDoll < .5) gl_FragColor.rgb = mix(mix(clayC, gl_FragColor.rgb, sKeep), uTo, uMix*.9);` : '#include <tonemapping_fragment>');
   };
@@ -153,8 +154,9 @@ export function tissue(layer, g, clip) {
 export function glass(color, strength, power = 2.4) {
   const m = new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: 2, side: T.FrontSide, toneMapped: false }); m.opacity = strength;
   m.onBeforeCompile = (s) => {
+    s.uniforms.uLight = shared.uLight;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aA; varying vec3 gN; varying vec3 gV; varying float gY;').replace('#include <begin_vertex>', '#include <begin_vertex>\ngN = normalMatrix * normal; gV = -(modelViewMatrix * vec4(position, 1.)).xyz; gY = aA.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 gN; varying vec3 gV; varying float gY;').replace('#include <opaque_fragment>', `float gr = pow(1. - abs(dot(normalize(gN), normalize(gV))), ${power.toFixed(2)}); gl_FragColor = vec4(outgoingLight * (gr * smoothstep(.45, .95, gY) + .015), opacity);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 gN; varying vec3 gV; varying float gY; uniform float uLight;').replace('#include <opaque_fragment>', `float gr = pow(1. - abs(dot(normalize(gN), normalize(gV))), ${power.toFixed(2)}); gl_FragColor = vec4(outgoingLight * (gr * smoothstep(.45, .95, gY) + .015), opacity); if (uLight > .5) gl_FragColor = vec4(outgoingLight * vec3(.10,.22,.42), clamp(gr * smoothstep(.45,.95,gY) * opacity * 1.1 + .02, 0., 1.));`);
   };
   m.customProgramCacheKey = () => 'glass' + power; return m;
 }

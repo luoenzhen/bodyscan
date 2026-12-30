@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-mode="light">
+<html lang="en" data-mode="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bodyscan: a guide to your body | 身体指南</title>
 <meta name="description" content="Tap a 3D body to see what hurts, how to train a muscle, what an organ does and what to do in an emergency. Free, offline, in English and Chinese. 点一下 3D 人体，了解疼痛、肌肉、器官和急救。免费、离线、中英双语。">
-<meta name="theme-color" content="#fbfcfa">
+<meta name="theme-color" content="#081312">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -19,7 +19,7 @@
 <meta property="og:image" content="https://luoenzhen.github.io/bodyscan/icons/card.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <script>
-try{var s=JSON.parse(localStorage.getItem('bodyscan.v1'))||{},t=s.theme||'auto';document.documentElement.dataset.mode=t==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t}catch(e){}
+try{var s=JSON.parse(localStorage.getItem('bodyscan.v1'))||{},t=s.theme==='auto'&&!s.t2?'dark':s.theme||'dark';document.documentElement.dataset.mode=t==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t}catch(e){}
 </script>
 <link rel="preload" href="fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
