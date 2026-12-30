@@ -1,0 +1,154 @@
+import re
+from fit import *
+import trimesh
+from PIL import Image, ImageDraw, ImageFilter
+from scipy.spatial import cKDTree
+z=np.load('raw/fitted.npz'); Y=z['Y'];Q=z['Q'];bv=z['bv']; uvQ=FT[G=='body']; face0=z['face']; ear0=z['ear']; fing0=z['fing']; hand0=z['hand']; fold0=z['fold']
+hw0=Wt[bv][:,gs.index('head')]
+# ---- one Catmull-Clark step ----
+def cc(P,Q,attrs):
+    n=len(P); fp=P[Q].mean(1); e=np.concatenate([Q[:,[0,1]],Q[:,[1,2]],Q[:,[2,3]],Q[:,[3,0]]]); es=np.sort(e,1); u,inv=np.unique(es,axis=0,return_inverse=True); inv=inv.reshape(-1); m=len(Q)
+    fi=np.tile(np.arange(m),4); cnt=np.bincount(inv,minlength=len(u)); sf=np.zeros((len(u),3)); np.add.at(sf,inv,fp[fi]); mid=P[u].mean(1); ep=np.where((cnt==2)[:,None],(P[u].sum(1)+sf)/4,mid)
+    F_=np.zeros((n,3)); nf=np.zeros(n); [ (np.add.at(F_,Q[:,k],fp),np.add.at(nf,Q[:,k],1)) for k in range(4)]; R=np.zeros((n,3)); ne=np.zeros(n); [ (np.add.at(R,u[:,k],mid),np.add.at(ne,u[:,k],1)) for k in (0,1)]
+    F_/=nf[:,None]; R/=ne[:,None]; vp=(F_+2*R+(nf-3)[:,None]*P)/nf[:,None]; bd=np.zeros(n,bool); bd[u[cnt!=2].ravel()]=True; vp[bd]=P[bd]
+    NP=np.concatenate([vp,ep,fp]); E_=inv.reshape(4,m).T+n; C_=np.arange(m)+n+len(u)
+    NQ=np.concatenate([np.stack([Q[:,k],E_[:,k],C_,E_[:,(k-1)%4]],1) for k in range(4)])
+    return NP,NQ,[np.concatenate([a,a[u].mean(1),a[Q].mean(1)]) for a in attrs]
+def lin(U,Q):  # uv: plain midpoints, same face order
+    n=len(U); e=np.concatenate([Q[:,[0,1]],Q[:,[1,2]],Q[:,[2,3]],Q[:,[3,0]]]); u,inv=np.unique(np.sort(e,1),axis=0,return_inverse=True); inv=inv.reshape(-1); m=len(Q); E_=inv.reshape(4,m).T+n; C_=np.arange(m)+n+len(u)
+    return np.concatenate([U,U[u].mean(1),U[Q].mean(1)]),np.concatenate([np.stack([Q[:,k],E_[:,k],C_,E_[:,(k-1)%4]],1) for k in range(4)])
+P,Q2,(hw,face,ear,fing,hand,fold)=cc(Y,Q,[hw0,face0,ear0*1.,fing0,hand0,fold0]); U2,UQ2=lin(VT,uvQ)
+tri=lambda q:np.concatenate([q[:,[0,1,2]],q[:,[0,2,3]]]); TT=tri(Q2)
+def nrm(P):
+    c=np.cross(P[TT[:,1]]-P[TT[:,0]],P[TT[:,2]]-P[TT[:,0]]); nn=np.zeros_like(P); [np.add.at(nn,TT[:,k],c) for k in range(3)]; return nn/np.maximum(np.linalg.norm(nn,axis=1,keepdims=True),1e-12)
+# ---- pull muscle definition through: a sharper distance field, small steps ----
+fz=np.load('raw/field.npz'); lo=fz['lo']; vx=.003
+import os
+if not os.path.exists('raw/field2.npy'):
+    src=open('skin2.py').read().split("S|=ell((0,1.522")[0]+"S=ndi.binary_fill_holes(S)\n"; ns={}; exec(src,ns); S_=ns['S']; sd=np.clip(ndi.distance_transform_edt(~S_)-ndi.distance_transform_edt(S_),-30,30).astype(np.float32); np.save('raw/field2.npy',ndi.gaussian_filter(sd,1.5))
+f2=np.load('raw/field2.npy'); n=len(P); e=np.concatenate([Q2[:,[0,1]],Q2[:,[1,2]],Q2[:,[2,3]],Q2[:,[3,0]]]); e=np.unique(np.sort(e,1),axis=0)
+Ad=sp.coo_matrix((np.ones(2*len(e)),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(n,n)).tocsr(); deg=np.asarray(Ad.sum(1)).ravel(); Ln=sp.eye(n)-sp.diags(1/deg)@Ad
+soft=np.clip(1-hw*1.0,0,1)*np.clip(1-fing*1.4,0,1)*np.clip(1-hand*.9,0,1)*np.clip(1-fold*1.6,0,1)
+LL=(Ln.T@sp.diags(1+300*(1-soft))@Ln).tocsc(); samp=lambda a,P:ndi.map_coordinates(a,((P-lo)/vx).T,order=1,mode='nearest')
+for it in range(4):
+    nn=nrm(P); f=samp(f2,P)-2.3; step=-(f*vx)[:,None]*nn*.75; step=np.clip(step,-.006,.006); w=soft*.9+1e-4; lu=splu((sp.diags(w)+7*LL).tocsc()); P=P+np.stack([lu.solve(w*step[:,k]) for k in range(3)],1)
+# soften the crease under the chin and in the armpits
+crease=np.exp(-((P-[0,1.462,.045])**2/np.array([.05,.022,.035])**2).sum(1))
+for _ in range(20): P=P-(.5*np.clip(crease,0,1))[:,None]*(Ln@P)
+# ---- landmarks on the final surface ----
+near=lambda p:P[((P-p)**2).sum(1).argmin()]
+def track(p0):  # a point given on the unposed mesh, found on the final one
+    i=((V[bv]-p0)**2).sum(1).argmin(); return P[i]
+nip=[track(bones['breast'+s_][1]) for s_ in('.L','.R')]
+eL,eR=[X[np.unique(F[G==g])].mean(0) for g in('helper-l-eye','helper-r-eye')]
+nn=nrm(P)
+# ---- shorts: a fitted garment, slightly raised ----
+def shorts(p):
+    x,y,zz=p[...,0],p[...,1],p[...,2]; waist=.965+.022*np.clip(-zz/.09,-1,1)+.012*(np.abs(x)/.15)**2; hem=.725+.03*np.clip((np.abs(x)-.04)/.1,0,1)
+    d=np.minimum(waist-y,y-hem); return np.where(np.abs(x)<.205,d,-1.)
+arm=sum(Wt[bv][:,i] for i,g in enumerate(gs) if g[:2] in('ha','l1','l2','ua') or re.match(r'f\d',g)); arm=np.concatenate([arm,np.zeros(len(P)-len(arm))]); 
+_e=np.concatenate([Q[:,[0,1]],Q[:,[1,2]],Q[:,[2,3]],Q[:,[3,0]]]); _u=np.unique(np.sort(_e,1),axis=0); arm[len(Y):len(Y)+len(_u)]=arm[_u].mean(1); arm[len(Y)+len(_u):]=arm[Q].mean(1)
+sd_=np.where(arm<.3,shorts(P),-1); P=P+nn*(np.clip(sd_/.006,0,1)*.0022)[:,None]; nn=nrm(P)
+# ---- paint, texel by texel ----
+R=2048; tU=tri(UQ2); pos=np.zeros((R,R,3),np.float32); nor=np.zeros((R,R,3),np.float32); aux=np.zeros((R,R,4),np.float32); cov=np.zeros((R,R),bool)
+at=np.stack([hw,arm,fing,face],1)
+uv=U2*R; uv[:,1]=R-uv[:,1]
+for a,b in zip(TT,tU):
+    q=uv[b]; x0,y0=np.floor(q.min(0)-1).astype(int); x1,y1=np.ceil(q.max(0)+1).astype(int); x0=max(x0,0);y0=max(y0,0);x1=min(x1,R-1);y1=min(y1,R-1)
+    d=(q[1,0]-q[0,0])*(q[2,1]-q[0,1])-(q[2,0]-q[0,0])*(q[1,1]-q[0,1])
+    if abs(d)<1e-9: continue
+    gx,gy=np.meshgrid(np.arange(x0,x1+1)+.5,np.arange(y0,y1+1)+.5); w1=((gx-q[0,0])*(q[2,1]-q[0,1])-(q[2,0]-q[0,0])*(gy-q[0,1]))/d; w2=((q[1,0]-q[0,0])*(gy-q[0,1])-(gx-q[0,0])*(q[1,1]-q[0,1]))/d; w0=1-w1-w2
+    m=(w0>-.02)&(w1>-.02)&(w2>-.02); 
+    if not m.any(): continue
+    B=np.stack([w0[m],w1[m],w2[m]],1).astype(np.float32); yy,xx=np.nonzero(m); yy+=y0; xx+=x0
+    pos[yy,xx]=B@P[a]; nor[yy,xx]=B@nn[a]; aux[yy,xx]=B@at[a]; cov[yy,xx]=True
+idx=np.nonzero(cov); p=pos[idx]; nr=nor[idx]; hw_,arm_,fg_,fc_=aux[idx].T
+rng=np.random.default_rng(3); vol=[rng.random((48,48,48)).astype(np.float32) for _ in range(3)]
+def noise(p,s,k=0): return ndi.map_coordinates(vol[k],(p*s).T%48,order=1,mode='grid-wrap')
+fbm=lambda p,s,k=0:(noise(p,s,k)*.5+noise(p,s*2.1,k)*.27+noise(p,s*4.3,k)*.15+noise(p,s*9,k)*.08)
+sm=lambda a,b,x:np.clip((x-a)/(b-a),0,1)**2*(3-2*np.clip((x-a)/(b-a),0,1))
+blob=lambda c,r:np.exp(-((p-np.array(c))**2/np.array(r)**2).sum(1))
+tone=np.array([203,157,128.]); col=np.repeat(tone[None],len(p),0)
+m1=fbm(p,22)-.5; m2=fbm(p,75,1)-.5; m3=noise(p,900,2)-.5
+col+=m1[:,None]*[26,34,34]+m2[:,None]*[20,26,26]+m3[:,None]*[9,10,10]
+def mixc(c,a): global col; col=col*(1-a[:,None])+np.array(c)*a[:,None]
+red=np.zeros(len(p))
+for s_ in(1,-1):
+    red+=.55*blob([s_*.036,1.553,.075],[.02,.016,.03])+.5*blob([s_*.078,1.575,-.005],[.014,.035,.03])
+for S in('l','r'):
+    red+=.4*blob(N['K'+S]+[0,.0,.05],[.04,.05,.04])+.45*blob(N['E'+S]+[0,-.0,-.035],[.03,.035,.025])
+    for f in range(1,6): red+=.35*blob(N[f'F{f}{S}'][1],[.011]*3)+.35*blob(N[f'F{f}{S}'][-1],[.012]*3)+.4*blob(N[f'T{f}{S}'][2],[.012]*3)
+red+=.6*blob([0,1.557,.112],[.014,.013,.02])
+mixc([188,108,92],np.clip(red,0,.8)*.55)
+# palms and soles: paler and pinker
+hn={S:np.cross(N['F2'+S][1]-N['F5'+S][1],N['W'+S]-N['F3'+S][1]) for S in('l','r')}
+palm=np.zeros(len(p))
+for S,s_ in(('l',1),('r',-1)):
+    h_=hn[S]/np.linalg.norm(hn[S]); h_*=np.sign(h_[2]); inh=(np.sign(p[:,0])==s_)&(arm_>.4)&(p[:,1]<N['W'+S][1]-.004); palm=np.where(inh,sm(.05,.5,nr@h_),palm)
+sole=(p[:,1]<.05)*sm(.35,.8,-nr[:,1]); mixc([222,164,144],np.clip(palm*.75+sole*.7,0,.8))
+# chest, arms get a touch more sun than belly and inner thigh
+sun=sm(.9,1.35,p[:,1])*sm(-.3,.6,nr[:,1]+.4*np.abs(nr[:,0])); mixc([190,138,106],sun*.22)
+# faint veins, from the real vein layer
+vn=np.concatenate([A[k] for k in A if k.split('.')[0] in('Cephalic vein','Basilic vein','Median cubital vein','Dorsal venous network of hand','Dorsal venous arch of foot','Great saphenous vein','Median antebrachial vein')]); dv,_=cKDTree(vn).query(p,distance_upper_bound=.02); mixc([150,140,140],np.where(np.isfinite(dv),np.exp(-(np.clip(dv-.0035,0,1)/.0032)**2),0)*.17)
+for c in nip:
+    d=np.linalg.norm((p-c)*[1,1,.7],axis=1)+m2*.004; mixc([150,92,76],(1-sm(.0085,.0125,d))*.75); mixc([134,78,66],(1-sm(.002,.0042,d))*.6)
+nav=near([0,1.045,.12]); 
+
+# ---- the face ----
+fm=hw_>.35; x,y,zf=p[:,0],p[:,1],p[:,2]; ax=np.abs(x); front=fm&(nr[:,2]>-.05)&(zf>.03)
+wob=noise(p,260)*.0016-.0008
+# lips
+MY,MX=1.5123,.0258; t=np.clip(ax/MX,0,1); up=.0103*(1-t**2.2)-.0016*np.exp(-(ax/.004)**2)+.0004; dn=.0098*(1-t**2.6)+.0004
+dl=np.where(y>MY,up-(y-MY),dn-(MY-y)); lip=np.where(front&(ax<MX+.002),sm(-.0011,.0013,dl+wob*.5),0); mixc([172,106,94],lip*.62); mixc([112,58,52],np.where(front&(ax<MX),np.exp(-((y-MY)/.0011)**2),0)*.6)
+lipl=noise(np.c_[x*3,y*.3,zf*.3],700)-.5; col+=(lip*lipl*22)[:,None]
+# nostrils, inner corner of the eye, lids
+mixc([96,52,46],np.where(front,np.exp(-(((ax-.0072)/.0036)**2+((y-1.5432)/.0026)**2)),0)*sm(.0,.5,-nr[:,1])*.8)
+ex,ey=(eL[0]-eR[0])/2,(eL[1]+eR[1])/2; dx_,dy_=ax-ex,y-ey; print('eye',ex,ey)
+mixc([170,112,98],np.where(front,np.exp(-((dx_/.017)**2+((dy_+.001)/.0095)**2)),0)*.38)
+lidu=ey+.0052*(1-np.clip(np.abs(dx_)/.0145,0,1)**2)-.0004+.08*dx_; mixc([44,30,26],np.where(front&(np.abs(dx_)<.0145),np.exp(-((y-lidu-.0004)/.0011)**2),0)*.8); lidd=ey-.0046*(1-np.clip(np.abs(dx_)/.0138,0,1)**2)+.05*dx_; mixc([92,60,52],np.where(front&(np.abs(dx_)<.0135),np.exp(-((y-lidd)/.0009)**2),0)*.4)
+# brows: many short strokes on a front projection
+S0=3000; W0=.2; im=Image.new('L',(S0,S0),0); dr=ImageDraw.Draw(im); px=lambda X_,Y_:((X_+W0/2)/W0*S0,(1.575+W0/2-Y_)/W0*S0)
+for s_ in(1,-1):
+    for k in range(560):
+        u=rng.random(); bx=.0125+u*.037; cen=1.6095+.0062*np.sin(np.clip(u*1.25,0,1)*np.pi*.62)-.0095*max(0,u-.62)**1.5*2; th=.0043*(1-.72*u**1.6)*(.55+.45*min(1,u*7)); by=cen+rng.normal()*th*.45
+        an=np.deg2rad((74-88*min(1,u*1.5))+rng.normal()*13); L_=.0052+rng.random()*.0035; a_=px(s_*bx,by); b_=px(s_*(bx+np.cos(an)*L_),by+np.sin(an)*L_); dr.line([a_,b_],fill=int(150+90*rng.random()),width=2)
+im=np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))).astype(np.float32)/255; bx_,by_=px(x,y); br=np.where(front,ndi.map_coordinates(im,[by_,bx_],order=1,mode='constant'),0); mixc([38,27,23],np.clip(br*1.15,0,.84))
+# scalp: cropped hair with a natural hairline
+th_=np.arctan2(ax,zf-.005); hl=np.interp(th_,[0,.5,.8,1.05,1.3,1.55,1.8,2.2,3.2],[1.659,1.657,1.648,1.637,1.606,1.6,1.59,1.535,1.5]); hl=hl+(fbm(p,95)-.5)*.013+(noise(p,900)-.5)*.004
+earz=sum(np.exp(-(((x-s_*.079)/.012)**2+((y-1.573)/.034)**2+((zf+.006)/.024)**2)) for s_ in(1,-1)); hair=np.where(fm,sm(-.006,.011,y-hl),0)*(1-np.clip(earz*2.4,0,1))
+side=np.where(fm&(ax>.055)&(zf>-.002)&(zf<.027)&(y>1.565)&(y<1.612),sm(-.002,.006,np.minimum(.0075-np.abs(zf-.0125),y-1.567)),0)*.75; hair=np.maximum(hair,side*(1-np.clip(earz*2.6,0,1)))
+hn1=noise(p,1500,1); hn2=noise(p,3100,2); hd_=np.clip(hair*1.7-.9*(1-hair)*hn1,0,1); mixc(np.array([33,25,22]),np.clip(hd_*(.80+.16*hn1),0,.95)); col+=(hair*(hn2-.5)*20)[:,None]
+# shaved beard shadow
+bd=np.where(fm&(zf>.0),1,0)*np.clip(sm(1.536,1.515,y)+np.exp(-((y-1.5275)/.006)**2)*(ax<.03)*1.,0,1)*sm(1.462,1.476,y)*sm(-.005,.02,zf); bd*=1-lip; mixc([112,96,92],bd*(.17+.16*noise(p,1700,2)))
+# nails
+nail=np.zeros(len(p)); rim=np.zeros(len(p)); free=np.zeros(len(p))
+for S in('l','r'):
+    h_=hn[S]/np.linalg.norm(hn[S]); h_*=np.sign(h_[2])
+    for f in range(1,6):
+        c=N[f'F{f}{S}']; tip,pr=c[-1],c[-2]; u=(tip-pr)/np.linalg.norm(tip-pr); back=-h_ if f>1 else -(h_*.45+np.cross(u,h_)*0)+0*h_
+        if f==1:
+            q=(N['F2'+S][1]-N['F1'+S][1]); q=q-u*(q@u); q/=np.linalg.norm(q); back=np.cross(u,q); back*=np.sign(back@(-h_)) if abs(back@h_)>.05 else 1
+        back=back-u*(back@u); back/=np.linalg.norm(back); sd=np.cross(u,back); nb=p[(np.linalg.norm(p-tip,axis=1)<.02)&(np.abs((p-tip)@sd)<.009)]; top_=((nb-tip)@u).max() if len(nb) else 0; tip=tip+u*(top_-.0005); r=p-(tip-u*.0068); r=r-np.outer(r@back,back)*.55; print('nail',f,S,len(nb),round(float(top_),4)); a_,b_=r@u,r@sd; w_=.0054 if f<5 else .0045
+        if f==1: w_=.0066
+        dd=(np.abs(a_)/.0068)**3+(np.abs(b_)/w_)**3; ok_=(np.linalg.norm(r,axis=1)<.017)*sm(.0,.35,nr@back); nail=np.maximum(nail,ok_*sm(1.12,.86,dd)); rim=np.maximum(rim,ok_*np.exp(-((dd-1.25)/.35)**2)*(a_<.004)); free=np.maximum(free,ok_*sm(.0046,.0056,a_))
+    for f in range(1,6):
+        c=N[f'T{f}{S}']; k_=1.55 if f==1 else .85; ce=c[2]+[0,.0,-.0075*k_]; r=p-ce; dd=(np.abs(r[:,2])/(.0052*k_))**3+(np.abs(r[:,0])/(.0056*k_))**3; ok_=(np.linalg.norm(r,axis=1)<.03)*sm(.35,.7,nr[:,1]); nail=np.maximum(nail,ok_*sm(1.12,.86,dd)); rim=np.maximum(rim,ok_*np.exp(-((dd-1.25)/.35)**2))
+mixc([150,98,82],np.clip(rim,0,1)*.42); mixc([232,188,176],nail*.86); mixc([244,226,214],nail*free*.7)
+# shorts
+sdp=np.where(arm_<.3,shorts(p),-1); cl=sm(-.0011,.0013,sdp); wb=cl*(1-sm(.024,.0252,np.where(p[:,1]>.88,sdp,1))); hemb=cl*np.where(p[:,1]<.86,(1-sm(.013,.0142,sdp)),0)
+knit=noise(np.c_[p[:,0],p[:,1]*.35,p[:,2]],2300)-.5; cloth=np.array([50,60,64.])+(knit*15+m2*13)[:,None]; cloth=np.where((wb>.5)[:,None],np.array([34,42,46.])+(noise(np.c_[p[:,0]*.1,p[:,1],p[:,2]*.1],2600)-.5)[:,None]*22,cloth); cloth-=(np.exp(-((sdp-.0245)/.0007)**2)*(p[:,1]>.88)+np.exp(-((sdp-.0136)/.0006)**2)*(p[:,1]<.86))[:,None]*16
+col=col*(1-cl[:,None])+cloth*cl[:,None]
+mat=np.full(len(p),255.); mat=np.where(nail>.4,236,mat); mat=np.where(lip>.5,236,mat); mat=mat-(mat-205)*np.clip(hd_*1.1,0,1); mat=mat-(mat-215)*np.clip(br*1.2,0,1); mat=np.where(cl>.5,160,mat)
+img=np.zeros((R,R,4),np.float32); img[idx]=np.c_[np.clip(col,0,255),mat]; _,(iy,ix_)=ndi.distance_transform_edt(~cov,return_indices=True); img=img[iy,ix_]
+Image.fromarray(img[:,:,:3].astype(np.uint8)).save('raw/skin_col.png'); Image.fromarray(img[:,:,3].astype(np.uint8)).save('raw/skin_mat.png')
+# ---- ambient occlusion, then split at texture seams ----
+tm2=trimesh.Trimesh(P,TT,process=False); occ=np.zeros(len(P)); K=96
+for k in range(K):
+    d=rng.normal(size=P.shape); d/=np.linalg.norm(d,axis=1,keepdims=True); d=d+nn*1.02; d/=np.linalg.norm(d,axis=1,keepdims=True)
+    o=P+nn*8e-4; loc,ir,_=tm2.ray.intersects_location(o,d,multiple_hits=False); h=np.zeros(len(P)); h[ir]=1-np.clip(np.linalg.norm(loc-o[ir],axis=1)/.22,0,1); occ+=h
+ao=1-occ/K
+key=np.stack([TT.ravel(),tU.ravel()],1); u,inv=np.unique(key,axis=0,return_inverse=True); T_=inv.reshape(-1,3)
+# drop what sits deep inside the mouth and sockets
+np.savez('raw/skin3.npz',v=P[u[:,0]].astype(np.float32),n=nn[u[:,0]].astype(np.float32),uv=U2[u[:,1]].astype(np.float32),ao=ao[u[:,0]].astype(np.float32),t=T_.astype(np.uint32))
+eq=F[np.isin(G,['helper-l-eye','helper-r-eye'])]; ev=np.unique(eq); im2=-np.ones(len(V),int); im2[ev]=np.arange(len(ev)); np.savez('raw/eyes3.npz',v=X[ev].astype(np.float32),t=tri(im2[eq]).astype(np.uint32),l=eL,r=eR)
+print('eyes',eL,eR); print(len(u),len(T_),'nipples',nip)

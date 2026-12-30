@@ -1,0 +1,25 @@
+# Credits
+
+## 3D body (`models/`, `textures/`), shared under CC BY-SA 4.0
+
+- BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan
+- Z-Anatomy - The open source atlas of anatomy - CC-BY-SA 4.0 - https://www.z-anatomy.com/
+- Brain surface: "Brain for Blender", Anderson Winkler, CC BY-SA 3.0 - https://brainder.org/brain-for-blender
+- Cranial Nerves and Foramina - University of Dundee, CAHID - CC BY 4.0
+- glTF export of Z-Anatomy: https://github.com/nqwrc/3d-anatomy
+- Skin surface: MakeHuman base mesh, CC0 - https://github.com/makehumancommunity/makehuman
+
+Changes made: structures grouped, simplified and recoloured; muscle fibre directions and shading baked in; the MakeHuman mesh posed and fitted over the anatomy; skin painted from scratch.
+
+Two Z-Anatomy parts carry non-commercial terms and are **not** used here: the inner ear (University of Dundee) and the kidney (lissiecowley). The kidneys in this model were made for Bodyscan.
+
+## Software and fonts
+
+- three.js, meshoptimizer - MIT
+- Atkinson Hyperlegible Next (modified, renamed "Bodyscan Sans") and Noto Sans SC - SIL Open Font License 1.1
+
+## Health information
+
+Written from the NHS, American Heart Association 2025 guidelines, St John Ambulance Australia, healthdirect Australia, WHO, NICE, CDC and the National Health Commission of China. Each guide links to its sources.
+
+Inspired by https://bodyguide.tech/. No text, code or models were taken from it.

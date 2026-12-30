@@ -1,0 +1,97 @@
+{
+  "id": "./",
+  "name": "Bodyscan 身体指南",
+  "short_name": "Bodyscan",
+  "description": "A 3D guide to your body: pain, muscles, organs, workouts and first aid. Works offline, in English and Chinese. 3D 身体指南：疼痛、肌肉、器官、训练与急救，离线可用，中英双语。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbfcfa",
+  "theme_color": "#fbfcfa",
+  "lang": "en",
+  "categories": [
+    "health",
+    "fitness",
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "First aid 急救",
+      "short_name": "First aid",
+      "url": "./#/aid",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Workout 训练",
+      "short_name": "Workout",
+      "url": "./#/move",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Log pain 记录疼痛",
+      "short_name": "Log pain",
+      "url": "./#/me",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "icons/shot-wide.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Tap the 3D body to open a guide"
+    },
+    {
+      "src": "icons/shot-phone.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "The body map on a phone"
+    }
+  ]
+}
