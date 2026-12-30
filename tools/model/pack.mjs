@@ -2,6 +2,7 @@ import fs from 'fs'; import { MeshoptEncoder as E } from 'meshoptimizer'; await 
 const idx=JSON.parse(fs.readFileSync('raw/packed.json')), raw=fs.readFileSync('raw/packed.bin'); fs.mkdirSync('../bodyscan/models',{recursive:true});
 const lo=[-0.36,-0.01,-0.16], ext=1.82, S=65535/ext; let sum=0;
 for (const [layer,groups] of Object.entries(idx)) {
+  if (layer==='vessel'||layer==='nerve') continue; // written by tree2.py
   const head={lo,ext,groups:{}}, chunks=[]; let off=0;
   const put=b=>{const pad=(4-b.length%4)%4; chunks.push(b,Buffer.alloc(pad)); const o=off; off+=b.length+pad; return o;};
   for (const [g,ss] of Object.entries(groups)) {

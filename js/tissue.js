@@ -51,8 +51,13 @@ const SURF = {
     if (uO.z > 0.) { vec3 q = vP*uQ.w + 1.3*vec3(vn(vP*60.),vn(vP*60.+9.),vn(vP*60.+19.)); float r = 1.-abs(2.*vn(q)-1.), r2 = 1.-abs(2.*vn(q*2.7+4.)-1.); float v = smoothstep(.90,.985,r)*fade(w,uQ.w*3.) + .6*smoothstep(.93,.99,r2)*fade(w,uQ.w*7.); c = mix(c, vec3(.36,.035,.035), clamp(v,0.,1.)*uO.z); sH += v*.00018; }
     c *= mix(vec3(.50,.24,.20), vec3(1.), smoothstep(.05,.80,vA.y));
     diffuseColor.rgb = c; sH += m*uQ.y; sR = .34 + n*.12; sC = .85;`,
+  // vX: distance from the heart or brain stem, radius, a random phase per vessel. uO.x: 0 artery, 1 vein, 2 nerve.
   tube: /* glsl */`
-    float n = fb(vP*120.)-.5; diffuseColor.rgb *= 1. + n*.35; sH = n*.0002; sR = .38; sC = .6;`,
+    float n = fb(vP*vec3(160.,60.,160.))-.5; vec3 c = diffuseColor.rgb * (1. + n*.30); float go = 0.;
+    if (uO.x < .5) { float w = fract(vX.x*1.05 - uTime*.92); go = smoothstep(0.,.05,w)*exp(-w*5.5); c *= .82 + go*.75; sE = vec3(1.,.13,.07)*go*.55; }
+    else if (uO.x < 1.5) { float w = .5+.5*sin((vX.x*3.2 + uTime*.55 + vX.z)*6.283); go = w*w*w; c *= .86 + go*.35; sE = vec3(.10,.32,.95)*go*.10; }
+    else { float w = fract(vX.x*1.9 + vX.z*3. - uTime*1.15); go = exp(-w*17.) * step(.02,uTime); c *= .86 + go*.6; sE = vec3(1.,.80,.30)*go*1.1; }
+    float thin = mix(.34,1.,smoothstep(.15,.95,vThin)) * (uO.y > .5 ? .62 : 1.); diffuseColor.rgb = c*thin; sE *= thin; sH = n*.00012; sR = .34; sC = .7;`,
   skin: /* glsl */`
     vec4 tx = texture2D(tSkin, vec2(vX.x, vX.y)); vec2 fu = vec2((vP.x+.09)/.18, (vP.y-1.48)/.22);
     vec4 ft = texture2D(tFace, clamp(fu, 0., 1.)); float fw = smoothstep(.30,.62, vF) * smoothstep(0.,.05,fu.x) * smoothstep(1.,.95,fu.x) * smoothstep(0.,.05,fu.y) * smoothstep(1.,.95,fu.y) * smoothstep(.02,.04,vP.z); tx = mix(tx, ft, fw);
@@ -72,8 +77,8 @@ const SURF = {
   // Sculpted eyes: the same material as the face, with a shallow iris.
   eye: /* glsl */`
     vec3 q = vP - (vP.x > 0. ? uEye[0] : uEye[1]); vec3 u = normalize(q); vec3 fw = normalize(vec3(vP.x > 0. ? -.085 : .085,-.035,1.)); float r = acos(clamp(dot(u,fw),-1.,1.));
-    float ir = .47, pu = .17, e = smoothstep(ir+.03,ir-.03,r), rg = exp(-pow((r-ir)/.045,2.));
-    vec3 c = mix(vec3(.80,.52,.38)*uTone, vec3(.66,.42,.17), step(.5,uDoll)); c *= (1.-e*.16)*(1.-rg*.22)*(1.-.35*smoothstep(pu+.03,pu-.02,r)); c *= mix(.55,1.,smoothstep(.0068,.0020,q.y));
+    float e = smoothstep(.50,.42,r); // a blank, sculpted eye with only a hint of an iris
+    vec3 c = mix(vec3(.80,.50,.36)*uTone, vec3(.60,.37,.14), step(.5,uDoll)); c *= 1.-e*.10; c *= mix(.45,1.,smoothstep(.0070,.0010,q.y));
     diffuseColor.rgb = c; sH = 0.; sR = .42; sC = .45; vA2 = 1.;`,
 };
 // cells per metre, cell darkness, vessels, mottling scale | mottling amount, fine bump, cell bump, vessel scale
@@ -85,8 +90,10 @@ const ORG = {
   diaphragm: ['#97352b', [0, 0, 0, 40], [.3, .0003, 0, 60], '#7a251e'], oesophagus: ['#b4685a', [0, 0, .4, 60], [.4, .0004, 0, 150], '#94483d'], appendix: ['#b8604e', [0, 0, .5, 60], [.4, .0004, 0, 200], '#94483d'], tonsils: ['#b9574e', [500, .25, .3, 60], [.4, .0005, .0005, 180], '#9a3b36'], eyes: ['#efe9e0', [0, 0, .5, 60], [.1, 0, 0, 260], '#d9b8ae'],
 };
 export const TONES = [[1.04, 1.03, 1.02], [.86, .755, .675], [.60, .46, .365], [.36, .25, .195]];
-const shared = { uDoll: { value: 0 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uEye: { value: [new T.Vector3(0.02925, 1.59710, 0.07461), new T.Vector3(-0.02925, 1.59710, 0.07461)] } };
+const shared = { uTime: { value: 0 }, uPx: { value: 0.0006 }, uDoll: { value: 0 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uEye: { value: [new T.Vector3(0.02925, 1.59710, 0.07461), new T.Vector3(-0.02925, 1.59710, 0.07461)] } };
 export const setOpen = (on) => { shared.uOpen.value = on ? 1 : 0; };
+export const setClock = (t) => { shared.uTime.value = t; };
+export const setPx = (v) => { shared.uPx.value = v; };
 export const setDoll = (on) => { shared.uDoll.value = on ? 1 : 0; };
 export const setTone = (i) => shared.uTone.value.fromArray(TONES[i] || TONES[1]);
 export const setBandUniform = (lo, hi) => shared.uBand.value.set(hi, lo);
@@ -97,21 +104,21 @@ const image = async (name, aniso) => {
   t.flipY = !img; t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = aniso; t.needsUpdate = true; return t;
 };
 export async function loadSkin(aniso) { [shared.tSkin.value, shared.tFace.value] = await Promise.all([image('skin', aniso), image('face', aniso)]); }
-export const colorOf = (layer, g) => (layer === 'organ' ? ORG[g]?.[0] || '#c77766' : layer === 'vessel' ? (g === 'veins' ? '#2f6fc4' : '#d4281f') : { muscle: '#b04434', bone: '#e0cda4', nerve: '#f0c04a', skin: '#ffffff' }[layer]);
+export const colorOf = (layer, g) => (layer === 'organ' ? ORG[g]?.[0] || '#c77766' : layer === 'vessel' ? (/vein/.test(g) ? '#2f74d8' : '#dc2a1e') : { muscle: '#b04434', bone: '#e0cda4', nerve: '#e8a823', skin: '#ffffff' }[layer]);
 
 export function tissue(layer, g, clip) {
   const kind = layer === 'skin' ? (g === 'eyeball' ? 'eye' : 'skin') : layer === 'muscle' || g === 'diaphragm' ? 'muscle' : layer === 'bone' ? 'bone' : layer === 'organ' ? 'organ' : 'tube';
   const o = ORG[g] || ORG.stomach;
   const m = new T.MeshPhysicalMaterial({ vertexColors: true, metalness: 0, roughness: .5, clearcoat: kind === 'skin' ? 0.001 : .5, clearcoatRoughness: kind === 'eye' ? .04 : kind === 'bone' ? .45 : .24, side: T.DoubleSide, envMapIntensity: 1 });
   m.clippingPlanes = clip.planes; m.clipIntersection = clip.outer; m.clipShadows = true;
-  const u = { uMix: { value: 0 }, uTo: { value: new T.Color() }, uCol2: { value: new T.Color(o[3]) }, uO: { value: new T.Vector4(...(kind === 'bone' ? [g === 'joints' || g === 'discs' ? 1 : 0, 0, 0, 0] : o[1])) }, uQ: { value: new T.Vector4(...o[2]) }, uLift: { value: 0 }, ...shared };
+  const u = { uMix: { value: 0 }, uTo: { value: new T.Color() }, uCol2: { value: new T.Color(o[3]) }, uO: { value: new T.Vector4(...(kind === 'tube' ? [/vein/.test(g) ? 1 : layer === 'nerve' ? 2 : 0, /^fine/.test(g) ? 1 : 0, 0, 0] : kind === 'bone' ? [g === 'joints' || g === 'discs' ? 1 : 0, 0, 0, 0] : o[1])) }, uQ: { value: new T.Vector4(...o[2]) }, uLift: { value: 0 }, ...shared };
   m.userData.u = u; m.userData.kind = kind;
-  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; float sD; uniform vec3 uTone; uniform vec2 uBand; float sS;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; uniform vec3 uTone; float vA2;' : '';
+  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; float sD; uniform vec3 uTone; uniform vec2 uBand; float sS;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; uniform vec3 uTone; float vA2;' : kind === 'tube' ? 'uniform float uTime; varying float vThin; vec3 sE;' : '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aX; attribute vec2 aA; varying vec3 vP; varying vec3 vX; varying vec2 vA;${kind === 'skin' ? ' varying float vF; varying float vW; attribute float aW;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vX = aX; vA = aA;${kind === 'skin' ? ' vF = normal.z; vW = aW;' : ''}`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aX; attribute vec2 aA; varying vec3 vP; varying vec3 vX; varying vec2 vA;${kind === 'skin' ? ' varying float vF; varying float vW; attribute float aW;' : kind === 'tube' ? ' varying float vThin; uniform float uPx; uniform vec4 uO;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vX = aX; vA = aA;${kind === 'skin' ? ' vF = normal.z; vW = aW;' : kind === 'tube' ? ' { float need = uPx * length(cameraPosition - (modelMatrix*vec4(position,1.))  .xyz) * (uO.y > .5 ? .40 : .60), rr = max(aX.y, need); transformed += normal*(rr-aX.y); vThin = aX.y/rr; }' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + extra)
-      .replace('#include <color_fragment>', `#include <color_fragment>\nsH = 0.; sR = .5; sC = .5; { ${SURF[kind]} }\n sAO = ${kind === 'eye' ? '.8' : 'vA.y'}; diffuseColor.rgb = mix(diffuseColor.rgb, uTo * (.82 + .3*sH*1500.), uMix);`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nsH = 0.; sR = .5; sC = .5; { ${SURF[kind]} }\n sAO = ${kind === 'eye' ? '.8' : 'vA.y'}; ${kind === 'skin' ? 'if (vP.z > .078 && abs(vP.x) < .027) sAO *= 1. - .85*exp(-pow((vP.y - 1.5154 - .055*abs(vP.x))/.0011, 2.)) * smoothstep(.027,.022,abs(vP.x));' : ''} diffuseColor.rgb = mix(diffuseColor.rgb, uTo * (.82 + .3*sH*1500.), uMix);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(sR, .62, uMix*.7), .08, 1.);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = clamp(sC*(1.-uMix*.6), 0., 1.);')
@@ -119,12 +126,22 @@ export function tissue(layer, g, clip) {
       .replace('#include <opaque_fragment>', `${kind === 'skin' ? `
         #if NUM_DIR_LIGHTS > 0
         { float nl = dot(sN, directionalLights[0].direction), wr = clamp((nl+.42)/1.42,0.,1.), sc = max(0., wr*wr - max(nl,0.)*.72); vec3 vd = normalize(vViewPosition); float rimS = pow(1.-abs(dot(sN,vd)),3.);
-          outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(.42,.13,.065) * sc * sS * oc * .85; outgoingLight += diffuseColor.rgb*vec3(.55,.22,.14)*rimS*.22*sS*oc; }
+          outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(.42,.13,.065) * sc * sS * oc * .85; outgoingLight += diffuseColor.rgb*vec3(.55,.22,.14)*rimS*.22*sS*oc; float glow = smoothstep(.45,1.,1.-abs(dot(sN,vd))) * smoothstep(.70,.95,sAO) * smoothstep(-.75,.05,sN.y); outgoingLight += mix(diffuseColor.rgb, vec3(1.), .35) * vec3(1.05,1.,.96) * glow*glow * .75 * oc; }
         #endif` : ''}
+        ${kind === 'tube' ? 'outgoingLight += sE * (1.-uMix);' : ''}
         outgoingLight += diffuseColor.rgb * uLift;\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'tissue-' + kind;
   return m;
+}
+// A body of light: only the outline shows, so what is inside stays clear.
+export function glass(color, strength, power = 2.4) {
+  const m = new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: 2, side: T.FrontSide, toneMapped: false }); m.opacity = strength;
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aA; varying vec3 gN; varying vec3 gV; varying float gY;').replace('#include <begin_vertex>', '#include <begin_vertex>\ngN = normalMatrix * normal; gV = -(modelViewMatrix * vec4(position, 1.)).xyz; gY = aA.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 gN; varying vec3 gV; varying float gY;').replace('#include <opaque_fragment>', `float gr = pow(1. - abs(dot(normalize(gN), normalize(gV))), ${power.toFixed(2)}); gl_FragColor = vec4(outgoingLight * (gr * smoothstep(.45, .95, gY) + .015), opacity);`);
+  };
+  m.customProgramCacheKey = () => 'glass' + power; return m;
 }
 // A soft-box studio, rendered once into the reflection map.
 export function studio(renderer) {

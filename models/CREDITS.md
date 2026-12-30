@@ -9,7 +9,7 @@
 - glTF export of Z-Anatomy: https://github.com/nqwrc/3d-anatomy
 - Skin surface: MakeHuman base mesh, CC0 - https://github.com/makehumancommunity/makehuman
 
-Changes made: structures grouped, simplified and recoloured; muscle fibre directions and shading baked in; the MakeHuman mesh posed and fitted over the anatomy; skin painted from scratch; face shaped for Bodyscan.
+Changes made: vessels and nerves reduced to centre lines, redrawn as tubes and extended with rule-made fine branches; structures grouped, simplified and recoloured; muscle fibre directions and shading baked in; the MakeHuman mesh posed and fitted over the anatomy; skin painted from scratch; face shaped for Bodyscan.
 
 Two Z-Anatomy parts carry non-commercial terms and are **not** used here: the inner ear (University of Dundee) and the kidney (lissiecowley). The kidneys in this model were made for Bodyscan.
 

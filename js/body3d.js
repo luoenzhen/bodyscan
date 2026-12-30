@@ -1,7 +1,7 @@
 // The 3D body: layered anatomy, a movable scan window, picking and camera.
 import * as T from '../vendor/three-lite.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
-import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen, setDoll } from './tissue.js';
+import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen, setDoll, setClock, setPx, glass } from './tissue.js';
 
 const HOT = new T.Color('#e0301c');
 const MUTE = { light: new T.Color('#8d8781'), dark: new T.Color('#6d6862') };
@@ -48,6 +48,34 @@ export function decodeGroup(name, g, d, head, buf, base) {
   geo.computeBoundingSphere();
   return { geo, parts };
 }
+// Vessels and nerves arrive as centre lines; the tubes are built here.
+function decodeTree(name, g, d, head, buf, base, lite) {
+  const raw = new Uint8Array(d.n * 12); MeshoptDecoder.decodeGltfBuffer(raw, d.n, 12, new Uint8Array(buf, base + d.o, d.l), 'ATTRIBUTES');
+  const q = new Uint16Array(raw.buffer), step = head.ext / 65535, fine = g.startsWith('fine'), starts = []; for (let i = 0; i < d.n; i++) if (q[6 * i + 5]) starts.push(i); starts.push(d.n);
+  const sides = (r) => (fine ? 3 : r < 0.0008 ? (lite ? 3 : 4) : r < 0.002 ? (lite ? 5 : 6) : r < 0.0045 ? 9 : 16); let nv = 0, ni = 0; const S = [];
+  for (let p = 0; p < starts.length - 1; p++) { let r = 0; for (let i = starts[p]; i < starts[p + 1]; i++) r = Math.max(r, q[6 * i + 3] / 2e6); const s = sides(r), n = starts[p + 1] - starts[p]; S.push(s); nv += n * (s + 0); ni += (n - 1) * s * 6; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), ex = new Float32Array(nv * 3), col = new Uint8Array(nv * 3), aux = new Uint8Array(nv * 2).fill(255), idx = new Uint32Array(ni), parts = [], tone = new T.Color(colorOf(name, g)); let v = 0, k = 0;
+  for (let i = 0; i < nv; i++) aux[2 * i] = 0;
+  const P = (i, o) => { o[0] = q[6 * i] * step + head.lo[0]; o[1] = q[6 * i + 1] * step + head.lo[1]; o[2] = q[6 * i + 2] * step + head.lo[2]; return o; }, a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0], N = [0, 0, 1];
+  for (const [nm, side, p0, pn] of d.p) {
+    const t0 = k / 3, lo = [9, 9, 9], hi = [-9, -9, -9], sh = 0.88 + hash(nm) * 0.24, rgb = [tone.r, tone.g, tone.b].map((x) => clamp(x * sh, 0, 1) * 255);
+    for (let p = p0; p < p0 + pn; p++) {
+      const s = S[p], i0 = starts[p], i1 = starts[p + 1], ph = hash(nm + p); let first = true;
+      for (let i = i0; i < i1; i++) {
+        P(Math.max(i0, i - 1), a); P(Math.min(i1 - 1, i + 1), b); P(i, c); let tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2]; const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+        if (first) { if (Math.abs(tz) > 0.8) { N[0] = 1; N[1] = N[2] = 0; } else { N[0] = N[1] = 0; N[2] = 1; } first = false; }
+        let d0 = N[0] * tx + N[1] * ty + N[2] * tz; N[0] -= d0 * tx; N[1] -= d0 * ty; N[2] -= d0 * tz; const m = Math.hypot(...N) || 1; N[0] /= m; N[1] /= m; N[2] /= m; const bx = ty * N[2] - tz * N[1], by = tz * N[0] - tx * N[2], bz = tx * N[1] - ty * N[0];
+        const r = q[6 * i + 3] / 2e6, f = q[6 * i + 4] / 2e4;
+        for (let w = 0; w < s; w++) { const A = (w / s) * Math.PI * 2, C = Math.cos(A), Z = Math.sin(A), j = v * 3, nx = N[0] * C + bx * Z, ny = N[1] * C + by * Z, nz = N[2] * C + bz * Z; nor[j] = nx; nor[j + 1] = ny; nor[j + 2] = nz; pos[j] = c[0] + nx * r; pos[j + 1] = c[1] + ny * r; pos[j + 2] = c[2] + nz * r; ex[j] = f; ex[j + 1] = r; ex[j + 2] = ph; col[j] = rgb[0]; col[j + 1] = rgb[1]; col[j + 2] = rgb[2];
+          if (i > i0) { const u = v - s, e = w === s - 1 ? 1 - s : 1; idx[k++] = u; idx[k++] = u + e; idx[k++] = v; idx[k++] = u + e; idx[k++] = v + e; idx[k++] = v; } v++; }
+        for (let x = 0; x < 3; x++) { lo[x] = Math.min(lo[x], c[x]); hi[x] = Math.max(hi[x], c[x]); }
+      }
+    }
+    parts.push({ name: nm, side, t0, tn: k / 3 - t0, c: lo.map((x, i) => (x + hi[i]) / 2), h: lo.map((x, i) => (hi[i] - x) / 2) });
+  }
+  const geo = new T.BufferGeometry(); for (const [n, arr, z, norm] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3, true], ['aA', aux, 2, true], ['aX', ex, 3]]) geo.setAttribute(n, new T.BufferAttribute(arr, z, !!norm));
+  geo.setIndex(new T.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); return { geo, parts };
+}
 export const openModel = async (name) => {
   const res = await fetch(new URL(`../models/${name}.bin`, import.meta.url)); if (!res.ok) throw new Error(`models/${name}.bin ${res.status}`);
   const buf = await res.arrayBuffer(); await MeshoptDecoder.ready; const hl = new DataView(buf).getUint32(0, true);
@@ -63,6 +91,7 @@ export class Body3D {
     this.band = [1.1, 1.42]; this.bandTo = [...this.band];
     this.cam = { yaw: 0.35, pitch: 0.02, dist: 4.1, x: 0, y: 0.86, z: 0 };
     this.to = { ...this.cam };
+    this.lite = innerWidth <= 860 || (navigator.deviceMemory || 8) < 4;
     this.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.dpr = this.ratio = Math.min(devicePixelRatio || 1, 2); this.r.setPixelRatio(this.dpr);
@@ -98,13 +127,14 @@ export class Body3D {
       const layer = { group: new T.Group(), parts: {} };
       
       for (const [g, d] of Object.entries(head.groups)) {
-        const { geo, parts } = decodeGroup(name, g, d, head, buf, base);
+        const { geo, parts } = head.tree ? decodeTree(name, g, d, head, buf, base, this.lite) : decodeGroup(name, g, d, head, buf, base);
         const mesh = new T.Mesh(geo, tissue(name, g, this.#clip(name)));
-        mesh.castShadow = mesh.receiveShadow = true;
-        mesh.userData = { layer: name, group: g, parts };
+        mesh.castShadow = mesh.receiveShadow = !g.startsWith('fine');
+        mesh.userData = { layer: name, group: g, parts }; if (g.startsWith('fine')) mesh.raycast = () => {};
         layer.group.add(mesh); layer.parts[g] = mesh;
         if (layer.group.children.length % 8 === 0) await new Promise((r) => setTimeout(r));
       }
+      if (name === 'skin' || name === 'bone') { this.shell ??= {}; const G = this.shell[name] = new T.Group(); for (const [g, m] of Object.entries(layer.parts)) { if (['eyeball', 'joints', 'skull', 'mandible', 'discs'].includes(g)) continue; const o = new T.Mesh(m.geometry, name === 'skin' ? glass('#5fa8ff', 0.60, 3.2) : glass('#a9c4d8', 0.13, 1.6)); o.renderOrder = name === 'skin' ? 6 : 5; o.raycast = () => {}; o.userData.g = g; G.add(o); } G.visible = false; this.scene.add(G); }
       this.layers[name] = layer; this.scene.add(layer.group);
       this.apply(); this.on.layer?.(name);
       return layer;
@@ -152,8 +182,9 @@ export class Body3D {
       layer.group.visible = !!wanted;
       if (!wanted) continue;
       for (const [g, mesh] of Object.entries(layer.parts)) {
+        if (g.startsWith('fine') && !(mode === 'vessels' || mode === 'nerves' || (mode === 'organs' && on.has(name + '/' + g)))) { this.#look(mesh, { show: false }); continue; }
         if (name === 'vessel' || name === 'nerve') { // rib vessels and nerves would cross the open chest
-          const u = mesh.userData, hide = mode === 'open'; if (!u.full) { u.full = mesh.geometry.index; const a = u.full.array.slice(); for (const p of u.parts) if (/ntercostal|nternal thoracic/.test(p.name)) a.fill(a[0], p.t0 * 3, (p.t0 + p.tn) * 3); u.cut = new T.BufferAttribute(a, 1); }
+          const u = mesh.userData, hide = mode === 'open'; if (!u.full) { u.full = mesh.geometry.index; const a = u.full.array.slice(); for (const p of u.parts) if (/ntercostal|nternal thoracic|pectoral|Pectoral|ateral thoracic|epigastric|usculophrenic|phrenic|ubcostal|Lumbar|lumbar/.test(p.name)) a.fill(a[0], p.t0 * 3, (p.t0 + p.tn) * 3); u.cut = new T.BufferAttribute(a, 1); }
           const want = hide ? u.cut : u.full; if (mesh.geometry.index !== want) mesh.geometry.setIndex(want);
         }
         const id = name + '/' + g; mesh.userData.key = key.has(id);
@@ -177,7 +208,6 @@ export class Body3D {
           continue;
         }
         if (mode === 'open' && ((name === 'bone' && ['ribs', 'sternum', 'clavicle', 'skull', 'mandible'].includes(g)) || (name === 'organ' && ['lymph', 'diaphragm', 'teeth', 'eyes', 'brain'].includes(g)))) { this.#look(mesh, { show: false }); continue; }
-        if ((mode === 'vessels' || mode === 'nerves') && name === 'bone') { this.#look(mesh, { op: 0.22, mix: 0.2, to: mute }); continue; }
         if ((mode === 'vessels' || mode === 'nerves') && name === 'organ') { const k = mode === 'vessels' ? ['heart', 'kidneys', 'liver'] : ['brain']; this.#look(mesh, { show: k.includes(g), op: g === 'liver' ? 0.3 : 1 }); continue; }
         if (name === 'organ' && g === 'lymph') this.#look(mesh, { show: false });
         else if (mode === 'organs' && name === 'bone') this.#look(mesh, { op: [...CAGE, 'skull', 'mandible', 'pelvis'].includes(g) ? 0.2 : 1 });
@@ -186,6 +216,11 @@ export class Body3D {
         else this.#look(mesh, {});
       }
     }
+    // Vessels and nerves are shown inside a body of light.
+    const line = [...on, ...key].some((x) => /^(vessel|nerve)\//.test(x)), lit = (mode === 'vessels' || mode === 'nerves') && !on.size && !hasKeys || (mode === 'organs' && line); if (this.alive !== (lit && !this.reduce)) { this.alive = lit && !this.reduce; this.tally = 0; }
+    for (const n of ['skin', 'bone']) if (this.shell?.[n]) { this.shell[n].visible = lit; for (const o of this.shell[n].children) o.material.color.set(n === 'skin' ? (mode === 'nerves' || [...on].some((x) => x.startsWith('nerve')) ? '#4f86d8' : '#5fa8ff') : '#a9c4d8'); }
+    if (lit) { const keep = mode === 'nerves' || [...on].some((x) => x.startsWith('nerve')) ? ['brain'] : ['heart', 'kidneys', 'liver']; for (const [g, m] of Object.entries(L.organ?.parts || {})) { this.#look(m, { show: keep.includes(g), op: g === 'liver' ? 0.3 : 1 }); } if (L.bone) L.bone.group.visible = false; if (L.skin) L.skin.group.visible = false; for (const l of ['vessel', 'nerve']) for (const m of Object.values(L[l]?.parts || {})) if (m.visible && m.material.opacity === 1) m.material.userData.u.uLift.value = 0.14; }
+    this.floor.visible = !lit; this.dimmed = lit;
     if (hasKeys) for (const k of sel.keys) this.#heat(k);
     if (this.spot) this.#heat(this.spot, true);
     this.poke();
@@ -281,8 +316,8 @@ export class Body3D {
     const ly = c.yaw - 0.62, tgt = this.key.target.position.set(0, 0.86, 0);
     this.key.position.set(Math.sin(ly) * 2.5, 0, Math.cos(ly) * 2.5).add(tgt).setY(3.9); this.key.target.updateMatrixWorld();
     this.rim.position.set(-Math.sin(c.yaw - 0.75) * 3, 2.3, -Math.cos(c.yaw - 0.75) * 3); this.rim.target.position.set(0, 1, 0); this.rim.target.updateMatrixWorld(); this.rim2.position.set(-Math.sin(c.yaw + 0.85) * 3, 2.6, -Math.cos(c.yaw + 0.85) * 3); this.rim2.target.position.set(0, 1, 0); this.rim2.target.updateMatrixWorld();
-    setBandUniform(lo, hi); this.floor.visible = c.dist > 2.2;
-    const busy = moving || this.drag;
+    setBandUniform(lo, hi); this.floor.visible = c.dist > 2.2 && !this.dimmed; setPx((2 * Math.tan((13 * Math.PI) / 180)) / this.hgt); if (this.alive) { setClock(t / 1000 % 3600); this.#beat(t / 1000); }
+    const busy = moving || this.drag || this.alive;
     this.r.shadowMap.needsUpdate = !busy || !this.slow || !this.shadowed; this.shadowed = true;
     const want = busy && this.slow ? Math.max(0.75, this.dpr * 0.55) : this.dpr;
     if (this.ratio !== want) { this.ratio = want; this.r.setPixelRatio(want); this.r.setSize(this.w, this.hgt, false); }
@@ -292,8 +327,10 @@ export class Body3D {
     if (busy && gap > 0 && gap < 260 && !document.hidden) { this.tally = (this.tally || 0) + (gap > 40 || performance.now() - t0 > 40 ? 1 : -1); this.tally = clamp(this.tally, 0, 14); if (this.tally >= 14) this.slow = true; }
     if (busy && this.slow) { clearTimeout(this.rest); this.rest = setTimeout(() => this.poke(), 160); }
     this.on.frame?.({ lo, hi, full: hi - lo > 1.6, moving: moving || this.drag, marks: Array.from(this.marks || [], (m) => m && this.project(m)) });
-    if (moving) this.raf ||= requestAnimationFrame((x) => this.#frame(x));
+    if (moving || (this.alive && !document.hidden && this.canvas.isConnected && this.canvas.offsetParent)) this.raf ||= requestAnimationFrame((x) => this.#frame(x));
   }
+  // The heart squeezes in time with the pulse leaving it.
+  #beat(t) { const m = this.layers.organ?.parts.heart; if (!m?.visible) return; m.geometry.boundingSphere || m.geometry.computeBoundingSphere(); const c = m.geometry.boundingSphere.center, w = (((-t * 0.92) % 1) + 1) % 1, s = 1 - 0.045 * Math.exp(-(((1 - w) - 0.12) ** 2) / 0.006); m.scale.setScalar(s); m.position.copy(c).multiplyScalar(1 - s); }
   sweep() { if (this.reduce) return; const goal = [...this.bandTo], h = goal[1] - goal[0]; this.band = [1.74, 1.74 + h]; this.poke(); }
 
   // ---------- picking ----------

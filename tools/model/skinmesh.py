@@ -102,8 +102,8 @@ fm=hw_>.35; x,y,zf=pf[:,0],pf[:,1],pf[:,2]; ax=np.abs(x); front=fm&(nr[:,2]>-.05
 wob=noise(p,260)*.0016-.0008
 # lips
 MY,MX=1.5123,.0258; t=np.clip(ax/MX,0,1); up=.0103*(1-t**2.2)-.0016*np.exp(-(ax/.004)**2)+.0004; dn=.0098*(1-t**2.6)+.0004
-dl=np.where(y>MY,up-(y-MY),dn-(MY-y)); lip=np.where(front&(ax<MX+.002),sm(-.0011,.0013,dl+wob*.5),0); mixc([204,128,112],lip*.34); mixc([112,58,52],np.where(front&(ax<MX),np.exp(-((y-MY)/.0011)**2),0)*.42)
-lipl=noise(np.c_[x*3,y*.3,zf*.3],700)-.5; col+=(lip*lipl*9)[:,None]
+dl=np.where(y>MY,up-(y-MY),dn-(MY-y)); lip=np.where(front&(ax<MX+.002),sm(-.0011,.0013,dl+wob*.5),0); mixc([204,128,112],lip*.34); mixc([112,58,52],np.where(front&(ax<MX),np.exp(-((y-MY)/.0011)**2),0)*0)
+lipl=noise(np.c_[x*3,y*.3,zf*.3],700)-.5; col+=(lip*lipl*0)[:,None]
 # nostrils, inner corner of the eye, lids
 mixc([96,52,46],np.where(front,np.exp(-(((ax-.0072)/.0036)**2+((y-1.5432)/.0026)**2)),0)*sm(.0,.5,-nr[:,1])*.8)
 ex,ey=.03354,1.5907; dx_,dy_=ax-ex,y-ey; print('eye',ex,ey)
@@ -123,6 +123,8 @@ side=np.where(fm&(ax>.055)&(zf>-.002)&(zf<.027)&(y>1.565)&(y<1.612),sm(-.002,.00
 hair=hair*0; hn1=noise(p,1500,1); hn2=noise(p,3100,2); hd_=np.clip(hair*1.7-.9*(1-hair)*hn1,0,1); mixc(np.array([33,25,22]),np.clip(hd_*(.80+.16*hn1),0,.95)); col+=(hair*(hn2-.5)*20)[:,None]
 # shaved beard shadow
 bd=np.where(fm&(zf>.0),1,0)*np.clip(sm(1.536,1.515,y)+np.exp(-((y-1.5275)/.006)**2)*(ax<.03)*1.,0,1)*sm(1.462,1.476,y)*sm(-.005,.02,zf); bd*=1-lip; mixc([150,122,112],bd*0)
+# smooth, even skin on the head: keep only a trace of lip and socket colour
+even=np.where(fm,sm(1.43,1.475,y),0)*.86; col+=(np.array([214,163,131.])-col)*even[:,None]*(1-.55*lip)[:,None]
 # nails
 nail=np.zeros(len(p)); rim=np.zeros(len(p)); free=np.zeros(len(p))
 for S in('l','r'):
@@ -172,7 +174,8 @@ ao=1-occ/K
 key=np.stack([TT.ravel(),tU.ravel()],1); u,inv=np.unique(key,axis=0,return_inverse=True); T_=inv.reshape(-1,3)
 # drop what sits deep inside the mouth and sockets
 np.savez('raw/skin3.npz',v=P[u[:,0]].astype(np.float32),n=nn[u[:,0]].astype(np.float32),uv=U2[u[:,1]].astype(np.float32),ao=ao[u[:,0]].astype(np.float32),t=T_.astype(np.uint32))
-eq=F[np.isin(G,['helper-l-eye','helper-r-eye'])]; ev=np.unique(eq); im2=-np.ones(len(V),int); im2[ev]=np.arange(len(ev)); np.savez('raw/eyes3.npz',v=X[ev].astype(np.float32),t=tri(im2[eq]).astype(np.uint32),l=eL,r=eR)
+eq=F[np.isin(G,['helper-l-eye','helper-r-eye'])]; ev=np.unique(eq); im2=-np.ones(len(V),int); im2[ev]=np.arange(len(ev)); _rad=np.linalg.norm(X[np.unique(F[G=='helper-l-eye'])]-eL,axis=1).mean(); _ic=trimesh.creation.icosphere(subdivisions=3,radius=1.); _k=_ic.vertices[:,2]>-.35; _f=_ic.faces[_k[_ic.faces].all(1)]
+np.savez('raw/eyes3.npz',v=np.concatenate([_ic.vertices*_rad*.94+eL+np.array([-.0014,0,-.0002]),_ic.vertices*_rad*.94+eR+np.array([.0014,0,-.0002])]).astype(np.float32),t=np.concatenate([_f,_f+len(_ic.vertices)]).astype(np.uint32),l=eL,r=eR); print('eye radius',_rad)
 print('eyes',eL.round(5),eR.round(5)); print(len(u),len(T_),'nipples',nip)
 
 # ---- rig for the exercise figure ----
