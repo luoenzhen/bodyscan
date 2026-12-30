@@ -88,7 +88,7 @@
     },
     {
       "src": "icons/shot-phone.jpg",
-      "sizes": "780x1688",
+      "sizes": "540x960",
       "type": "image/jpeg",
       "form_factor": "narrow",
       "label": "The body map on a phone"

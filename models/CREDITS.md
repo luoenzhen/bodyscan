@@ -22,4 +22,6 @@ Two Z-Anatomy parts carry non-commercial terms and are **not** used here: the in
 
 Written from the NHS, American Heart Association 2025 guidelines, St John Ambulance Australia, healthdirect Australia, WHO, NICE, CDC and the National Health Commission of China. Each guide links to its sources.
 
+Chinese medicine: point locations follow GB/T 12346-2021 and the WHO Western Pacific standard, placed on this model by bone-proportional measurement. The nine constitutions follow GB/T 46939-2025; the short question set is Bodyscan's own. Evidence and safety notes follow NCCIH (NIH) and the NHS.
+
 Inspired by https://bodyguide.tech/. No text, code or models were taken from it.

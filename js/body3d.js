@@ -1,7 +1,7 @@
 // The 3D body: layered anatomy, a movable scan window, picking and camera.
 import * as T from '../vendor/three-lite.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
-import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen } from './tissue.js';
+import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen, setDoll } from './tissue.js';
 
 const HOT = new T.Color('#e0301c');
 const MUTE = { light: new T.Color('#8d8781'), dark: new T.Color('#6d6862') };
@@ -126,8 +126,8 @@ export class Body3D {
   setTone(i) { setTone(i); this.poke(); }
   setMode(mode, { window: win } = {}) {
     this.mode = mode; this.sel = null;
-    setOpen(mode === 'open');
-    const need = { open: ['skin', 'organ', 'vessel', 'bone', 'nerve'], vessels: ['skin', 'vessel', 'bone', 'organ'], nerves: ['skin', 'nerve', 'bone', 'organ'], pain: ['skin', 'muscle', 'bone'], muscles: ['skin', 'muscle', 'bone'], organs: ['skin', 'organ', 'bone'], bones: ['skin', 'bone'] }[mode];
+    setOpen(mode === 'open'); setDoll(mode === 'tcm');
+    const need = { tcm: ['skin'], open: ['skin', 'organ', 'vessel', 'bone', 'nerve'], vessels: ['skin', 'vessel', 'bone', 'organ'], nerves: ['skin', 'nerve', 'bone', 'organ'], pain: ['skin', 'muscle', 'bone'], muscles: ['skin', 'muscle', 'bone'], organs: ['skin', 'organ', 'bone'], bones: ['skin', 'bone'] }[mode];
     need.forEach((n) => this.load(n).catch((e) => this.on.error?.(e)));
     this.setBand(...(win || (mode === 'pain' ? [1.1, 1.42] : FULL)));
     this.apply();
@@ -146,7 +146,7 @@ export class Body3D {
     for (const [l, g] of sel?.groups || []) (g === '*' ? Object.keys(L[l]?.parts || {}) : [g]).forEach((x) => on.add(l + '/' + x));
     for (const k of sel?.keys || []) key.add(k.layer + '/' + k.group);
     const hasKeys = key.size > 0, organKey = (sel?.keys || []).some((k) => k.layer === 'organ');
-    const base = { open: { organ: 1, vessel: 1, bone: 1, nerve: 1 }, vessels: { vessel: 1, bone: 1, organ: 1 }, nerves: { nerve: 1, bone: 1, organ: 1 }, pain: { muscle: 1, bone: 1 }, muscles: { muscle: 1, bone: 1 }, organs: { organ: 1, bone: 1 }, bones: { bone: 1 } }[mode];
+    const base = { tcm: {}, open: { organ: 1, vessel: 1, bone: 1, nerve: 1 }, vessels: { vessel: 1, bone: 1, organ: 1 }, nerves: { nerve: 1, bone: 1, organ: 1 }, pain: { muscle: 1, bone: 1 }, muscles: { muscle: 1, bone: 1 }, organs: { organ: 1, bone: 1 }, bones: { bone: 1 } }[mode];
     for (const [name, layer] of Object.entries(L)) {
       const wanted = name === 'skin' || base[name] || this.extra.has(name) || [...on, ...key].some((x) => x.startsWith(name + '/'));
       layer.group.visible = !!wanted;
@@ -157,7 +157,7 @@ export class Body3D {
           const want = hide ? u.cut : u.full; if (mesh.geometry.index !== want) mesh.geometry.setIndex(want);
         }
         const id = name + '/' + g; mesh.userData.key = key.has(id);
-        if (name === 'skin') { const lit = on.has(id); this.#look(mesh, { show: true, lift: lit ? 0.12 : 0 }); mesh.material.clippingPlanes = lit || mode === 'open' ? [] : [this.outTop, this.outBot]; if (mode === 'open') mesh.castShadow = false; continue; }
+        if (name === 'skin') { const lit = on.has(id); this.#look(mesh, { show: !(mode === 'tcm' && g === 'hair'), lift: lit ? 0.12 : 0 }); mesh.material.clippingPlanes = lit || mode === 'open' || mode === 'tcm' ? [] : [this.outTop, this.outBot]; if (mode === 'open') mesh.castShadow = false; continue; }
         if (hasKeys) {
           if (key.has(id)) this.#look(mesh, { op: name === 'muscle' || (name === 'nerve') || name === 'vessel' ? 0.3 : 1, mix: name === 'muscle' ? 0.35 : 0, to: mute });
           else if (name === 'muscle') this.#look(mesh, { show: !organKey, op: 0.13, mix: 0.5, to: mute });
@@ -236,18 +236,20 @@ export class Body3D {
   moveBand(y) { const h = this.isFull ? 0.34 : this.bandTo[1] - this.bandTo[0]; const c = clamp(y, h * 0.32, 1.74 - h * 0.32); this.setBand(c - h / 2, c + h / 2, true); this.on.scan?.(c); }
 
   // ---------- camera ----------
+  // pads: pixels covered by floating panels, so the body sits in what is left.
+  setPads(p = {}) { this.pads = { l: 0, r: 0, t: 0, b: 0, ...p }; }
   aim({ yaw, pitch = 0.02, y = 0.86, x = 0, z = 0, fit = 1.86 } = {}) {
     this.home = { x, y, z, fit };
-    const a = this.aspect || 1, half = Math.tan((13 * Math.PI) / 180), H = this.hgt || 700;
-    const wide = fit > 1.5 ? 0.78 : fit * 0.72, top = this.padTop ?? 26;
-    // Leave room for the mode switch at the top of the stage.
-    if (fit > 1.5) { const bot = (this.padBot || 0) + 16; fit = (1.72 * H) / (H - top - bot); y = fit / 2 - (bot / H) * fit; } else { const pb = this.padBot || 0; fit *= H / (H - pb); y -= ((pb / 2) / H) * fit; }
-    const dist = Math.max(fit / (2 * half), wide / (2 * half * a));
+    const P = this.pads || { l: 0, r: 0, t: 0, b: 0 }, H = this.hgt || 700, W = this.w || 700, half = Math.tan((13 * Math.PI) / 180), eh = Math.max(140, H - P.t - P.b), ew = Math.max(140, W - P.l - P.r);
+    const wide = fit > 1.5 ? 0.74 : fit * 0.72; if (fit > 1.5) { fit = 1.79; y = 0.857; }
+    const dist = (Math.max(fit / eh, wide / ew) * H) / (2 * half);
+    this.offTo = [(P.r - P.l) / 2, (P.b - P.t) / 2]; if (!this.off || this.reduce) this.off = [...this.offTo];
     if (yaw !== undefined) { let d = (yaw - this.cam.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.to.yaw = this.cam.yaw + d; }
     Object.assign(this.to, { pitch, y, x, z, dist });
     if (this.reduce) Object.assign(this.cam, this.to);
     this.poke();
   }
+  add(o) { this.scene.add(o); this.poke(); }
   zoom(k) { this.to.dist = clamp(this.to.dist * k, 0.55, 7.5); this.poke(); }
   resize() {
     const b = this.canvas.parentElement.getBoundingClientRect(); if (!b.width || !b.height) return;
@@ -271,6 +273,7 @@ export class Body3D {
     for (let i = 0; i < 2; i++) { const d = this.bandTo[i] - this.band[i]; if (Math.abs(d) > 0.0006) { this.band[i] += d * kb; moving = true; } else this.band[i] = this.bandTo[i]; }
     const [lo, hi] = this.band;
     this.inTop.constant = hi; this.inBot.constant = -lo; this.outTop.constant = -hi; this.outBot.constant = lo;
+    if (this.offTo) { for (const i of [0, 1]) { const d = this.offTo[i] - this.off[i]; if (Math.abs(d) > 0.5) { this.off[i] += d * k; moving = true; } else this.off[i] = this.offTo[i]; } this.camera.setViewOffset(this.w, this.hgt, this.off[0], this.off[1], this.w, this.hgt); }
     const c = this.cam, cp = Math.cos(c.pitch);
     this.camera.position.set(c.x + Math.sin(c.yaw) * cp * c.dist, c.y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(c.yaw) * cp * c.dist);
     this.camera.lookAt(c.x, c.y, c.z); this.camera.updateMatrixWorld();
@@ -288,7 +291,7 @@ export class Body3D {
     const gap = t - (this.prev || 0); this.prev = t;
     if (busy && gap > 0 && gap < 260 && !document.hidden) { this.tally = (this.tally || 0) + (gap > 40 || performance.now() - t0 > 40 ? 1 : -1); this.tally = clamp(this.tally, 0, 14); if (this.tally >= 14) this.slow = true; }
     if (busy && this.slow) { clearTimeout(this.rest); this.rest = setTimeout(() => this.poke(), 160); }
-    this.on.frame?.({ lo, hi, full: hi - lo > 1.6, marks: Array.from(this.marks || [], (m) => m && this.project(m)) });
+    this.on.frame?.({ lo, hi, full: hi - lo > 1.6, moving: moving || this.drag, marks: Array.from(this.marks || [], (m) => m && this.project(m)) });
     if (moving) this.raf ||= requestAnimationFrame((x) => this.#frame(x));
   }
   sweep() { if (this.reduce) return; const goal = [...this.bandTo], h = goal[1] - goal[0]; this.band = [1.74, 1.74 + h]; this.poke(); }
@@ -302,7 +305,7 @@ export class Body3D {
     for (const h of this.ray.intersectObjects(list, false)) {
       const { layer, group, parts } = h.object.userData, inside = h.point.y > lo && h.point.y < hi;
       if (layer === 'skin' && this.mode === 'open' && isOpen(h.point, h.face.normal.z)) continue;
-      if (layer === 'skin' ? inside && h.object.material.clippingPlanes.length : !inside) continue;
+      if (layer === 'skin' ? inside && h.object.material.clippingPlanes.length : !inside && this.mode !== 'tcm') continue;
       const f = h.faceIndex, part = parts.find((p) => f >= p.t0 && f < p.t0 + p.tn) || parts[0];
       return { layer, group, part, point: h.point };
     }
@@ -338,7 +341,7 @@ export class Body3D {
     c.addEventListener('pointerleave', () => { clearTimeout(this.ht); this.on.hover?.(null); });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('wheel', (e) => {
-      if (this.scrolls && !e.ctrlKey) return; e.preventDefault();
+      e.preventDefault();
       const k = Math.exp(clamp(e.deltaY, -80, 80) * 0.0022), old = this.to.dist; this.to.dist = clamp(old * k, 0.55, 7.5);
       const [, py] = at(e), wy = this.worldY(py); this.to.y = clamp(this.to.y + (wy - this.to.y) * (1 - this.to.dist / old), 0, 1.7); this.poke();
     }, { passive: false });

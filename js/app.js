@@ -3,10 +3,11 @@ import { h, L, _, icon, store, save, toast } from './core.js';
 import * as Body from './bodyview.js';
 import { guides, aidList, aidCard, me, about, openSearch, install } from './pages.js';
 import { movePage, moveDetail, player } from './moves-ui.js';
+import { TCM_PAGES } from './tcm.js';
 import { AID } from './data/aid.js';
 import { MOVES } from './data/moves.js';
 
-const NAV = [['/', 'body', ['Body', '身体']], ['/guides', 'list', ['Guides', '指南']], ['/move', 'move', ['Exercise', '锻炼']], ['/aid', 'aid', ['First aid', '急救']], ['/me', 'me', ['My health', '我的']]];
+const NAV = [['/', 'body', ['Body', '身体']], ['/guides', 'list', ['Guides', '指南']], ['/move', 'move', ['Exercise', '锻炼']], ['/tcm', 'tcm', ['TCM', '中医']], ['/aid', 'aid', ['First aid', '急救']], ['/me', 'me', ['My health', '我的']]];
 const main = document.getElementById('main'), head = document.getElementById('head'), tabs = document.getElementById('tabs');
 const dark = matchMedia('(prefers-color-scheme: dark)');
 let first = true, tab = '/', wasPlay = false;
@@ -17,9 +18,9 @@ dark.addEventListener('change', theme);
 const mark = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 32 32'); s.setAttribute('class', 'mark'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<rect width="32" height="32" rx="7" fill="#a9cfbf"/><g fill="#0d2b23"><circle cx="16" cy="7.600" r="3.400"/><path d="M8.500 12.200h15a1.800 1.800 0 0 1 1.800 1.800v.8H6.700V14a1.800 1.800 0 0 1 1.800-1.800ZM11 19h10v8.200a1.300 1.300 0 0 1-1.300 1.300h-1.500a1.300 1.300 0 0 1-1.300-1.300V24h-1.800v3.200a1.300 1.300 0 0 1-1.300 1.300h-1.500a1.300 1.300 0 0 1-1.300-1.300Z"/></g><path fill="#c2362b" d="M3 15.400h26v3H3z"/>'; return s; };
 function shell() {
   document.documentElement.lang = store.lang === 'zh' ? 'zh-Hans' : 'en';
-  const links = (cls) => NAV.map(([to, ic, n]) => h('a', { href: '#' + to, class: cls, 'aria-current': tab === to ? 'page' : null }, icon(ic), h('span', L(n))));
+  const links = (cls) => NAV.filter(([to]) => cls || to !== '/guides').map(([to, ic, n]) => h('a', { href: '#' + to, class: cls, 'aria-current': tab === to ? 'page' : null }, icon(ic), h('span', L(n))));
   const lang = h('div.lang', { role: 'group', 'aria-label': 'Language 语言' }, [['en', 'EN'], ['zh', '中文']].map(([k, t]) => h('button', { type: 'button', lang: k, 'aria-pressed': String(store.lang === k), onclick: () => { if (store.lang === k) return; store.lang = k; save(); const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); history.replaceState(null, '', u); } refresh(); } }, t)));
-  head.replaceChildren(h('a.brand', { href: '#/', 'aria-label': 'Bodyscan' }, mark(), h('span', 'bodyscan')), h('nav.top', { 'aria-label': _('Main', '主导航') }, links()), h('button.searchbtn', { type: 'button', onclick: openSearch, 'aria-label': _('Search', '搜索') }, icon('search'), h('span', _('Search', '搜索'))), lang,
+  head.replaceChildren(h('a.brand', { href: '#/', 'aria-label': 'Bodyscan' }, mark(), h('span', 'bodyscan')), h('nav.top', { 'aria-label': _('Main', '主导航') }, links('t')), h('button.searchbtn', { type: 'button', onclick: openSearch, 'aria-label': _('Search', '搜索') }, icon('search'), h('span', _('Search', '搜索'))), lang,
     h('button.icon.themebtn', { type: 'button', 'aria-label': _('Switch light or dark', '切换浅色或深色'), onclick: () => { store.theme = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'; save(); theme(); shell(); } }, icon(document.documentElement.dataset.mode === 'dark' ? 'sun' : 'moon')));
   tabs.replaceChildren(...links()); tabs.setAttribute('aria-label', _('Main', '主导航'));
   document.getElementById('skip').textContent = _('Skip to content', '跳到正文');
@@ -28,12 +29,13 @@ const TITLES = { guides: ['All guides', '全部指南'], move: ['Exercise', '锻
 
 async function route(keep) {
   const [path, qs] = (location.hash.slice(1) || '/').split('?'); const parts = path.split('/').filter(Boolean), [k, id] = parts, q = new URLSearchParams(qs);
-  tab = ['guides', 'move', 'aid', 'me'].includes(k) ? '/' + k : k === 'about' ? '/me' : k === 'play' ? '/move' : '/';
+  tab = ['guides', 'move', 'tcm', 'aid', 'me'].includes(k) ? '/' + k : k === 'about' ? '/me' : k === 'play' ? '/move' : '/';
   shell(); document.querySelector('dialog.search')?.close();
   document.body.classList.toggle('playing', k === 'play');
   let title, view;
   if (k === 'guides') view = guides();
   else if (k === 'move') { view = id && MOVES[id] ? moveDetail(id) : movePage(q.get('m')); title = MOVES[id]?.n; }
+  else if (k === 'tcm' && TCM_PAGES[id]) { view = TCM_PAGES[id].draw(); title = TCM_PAGES[id].n; }
   else if (k === 'aid') { view = (id && aidCard(id)) || aidList(); title = AID.find((a) => a.id === id)?.n; }
   else if (k === 'me') view = me(id, q); else if (k === 'about') view = about(); else if (k === 'play') view = player();
   if (view) { Body.root.hidden = true; main.querySelector('.view')?.remove(); view.classList.add('view'); main.append(view); title ||= TITLES[k]; if (q.has('m')) document.getElementById('build')?.scrollIntoView(); }

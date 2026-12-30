@@ -4,6 +4,7 @@ import { PAIN } from './data/pain.js';
 import { MUSCLES } from './data/muscles.js';
 import { ORGANS, BONES } from './data/organs.js';
 import { MOVES, ROUTINES } from './data/moves.js';
+import { TCM_INDEX } from './tcm.js';
 import { AID, REGIONS } from './data/aid.js';
 
 const page = (t, lead, ...k) => h('div.page', h('header.page-top', h('h1', { tabindex: -1 }, t), lead ? h('p.lead', lead) : null), ...k);
@@ -18,8 +19,9 @@ export const INDEX = () => [
   ...BONES.map((x) => ({ k: 'bone', id: `bone/${x.id}`, n: x.n, s: '', d: x.f })),
   ...Object.values(MOVES).map((x) => ({ k: 'move', id: `move/${x.id}`, n: x.n, s: x.kind, d: x.how[0] })),
   ...AID.map((x) => ({ k: 'aid', id: `aid/${x.id}`, n: x.n, s: '', d: x.d })),
+  ...TCM_INDEX(),
 ];
-export const KINDS = { pain: ['Pain', '疼痛'], muscle: ['Muscles', '肌肉'], organ: ['Organs', '器官'], bone: ['Bones', '骨骼'], move: ['Moves', '动作'], aid: ['First aid', '急救'] };
+export const KINDS = { pain: ['Pain', '疼痛'], muscle: ['Muscles', '肌肉'], organ: ['Organs', '器官'], bone: ['Bones', '骨骼'], move: ['Moves', '动作'], aid: ['First aid', '急救'], tcm: ['Chinese medicine', '中医'], point: ['Acupuncture points', '穴位'] };
 
 export function guides() {
   const all = INDEX();
@@ -173,7 +175,7 @@ export function about() {
   return h('div.page.narrow', h('header.page-top', h('h1', { tabindex: -1 }, _('About Bodyscan', '关于 Bodyscan')), h('p.lead', _('A free guide to the body you live in, in English and Chinese.', '一份免费的中英双语身体指南。'))),
     h('section', h('h2', _('Please read', '请注意')), h('p', _('Bodyscan gives general information. It does not diagnose, and it does not know your history. If something worries you, see a doctor, even if nothing here told you to.', 'Bodyscan 只提供一般信息，不能诊断，也不了解你的病史。如果你感到担心，即使这里没有提示，也请去看医生。'))),
     h('section', h('h2', _('Your privacy', '隐私')), h('p', _('No account, no tracking, no ads. Your diary, card and settings stay in this browser.', '无需账号、不追踪、无广告。日记、急救卡和设置都只留在这个浏览器里。'))),
-    h('section', h('h2', _('Where the facts come from', '内容依据')), h('p', _('Warning signs and first aid steps were written from the NHS, the American Heart Association 2025 guidelines, St John Ambulance Australia, healthdirect Australia, WHO, NICE, the CDC and the National Health Commission of China. Each guide links to its own sources. No doctor has reviewed the site as a whole.', '危险信号和急救步骤参考了 NHS、美国心脏协会 2025 指南、澳大利亚圣约翰救护机构、healthdirect、世界卫生组织、NICE、美国 CDC 和中国国家卫生健康委员会的资料，每篇指南都附有来源。整个网站尚未经过医生审核。'))),
+    h('section', h('h2', _('Where the facts come from', '内容依据')), h('p', _('Warning signs and first aid steps were written from the NHS, the American Heart Association 2025 guidelines, St John Ambulance Australia, healthdirect Australia, WHO, NICE, the CDC and the National Health Commission of China. Each guide links to its own sources. No doctor has reviewed the site as a whole.', '危险信号和急救步骤参考了 NHS、美国心脏协会 2025 指南、澳大利亚圣约翰救护机构、healthdirect、世界卫生组织、NICE、美国 CDC 和中国国家卫生健康委员会的资料，每篇指南都附有来源。整个网站尚未经过医生审核。')), h('p', _('The Chinese medicine pages explain a tradition. Point locations follow the national standard GB/T 12346-2021 and the WHO standard; evidence and safety notes follow NCCIH and the NHS.', '中医栏目介绍的是传统理论。穴位定位依据国家标准 GB/T 12346-2021 和世界卫生组织标准，证据与安全提示参考 NCCIH 和 NHS。'))),
     h('section', h('h2', _('Credits', '致谢')), h('ul', h('li', 'BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan'), h('li', a('Z-Anatomy', 'https://www.z-anatomy.com/'), ' - The open source atlas of anatomy - CC-BY-SA 4.0'), h('li', 'Brain surface: ', a('Brain for Blender', 'https://brainder.org/brain-for-blender'), ', Anderson Winkler, CC BY-SA 3.0'), h('li', 'Cranial nerves: University of Dundee, CAHID, CC BY 4.0'), h('li', _('Skin surface: fitted from the ', '皮肤表面：基于 '), a('MakeHuman', 'https://github.com/makehumancommunity/makehuman'), _(' base mesh, CC0', ' 基础模型（CC0）拟合而成')), h('li', _('glTF export: ', 'glTF 导出：'), a('nqwrc/3d-anatomy', 'https://github.com/nqwrc/3d-anatomy')), h('li', 'three.js, meshoptimizer (MIT); Atkinson Hyperlegible Next, Noto Sans SC (OFL)')), h('p', _('The kidneys, skin painting and tissue shading were made for this site. The combined 3D model is shared under CC BY-SA 4.0. Inspired by ', '肾脏模型、皮肤绘制和组织材质为本站制作。合成后的 3D 模型以 CC BY-SA 4.0 共享。灵感来自 '), a('bodyguide.tech', 'https://bodyguide.tech/'), _('.', '。'))),
     h('div.tools', h('a.tool', { href: '#/me/settings' }, _('Settings', '设置'))));
 }
@@ -188,7 +190,7 @@ export function openSearch() {
   const d = h('dialog.search', { 'aria-label': _('Search', '搜索'), onclick: (e) => e.target === d && d.close(), onclose: () => d.remove() }, h('form', { onsubmit: (e) => { e.preventDefault(); if (hits[cur]) { d.close(); go('/' + hits[cur].id); } } }, icon('search'), inp, h('button.icon', { type: 'button', 'aria-label': _('Close', '关闭'), onclick: () => d.close() }, icon('close'))), out);
   const draw = () => {
     const q = norm(inp.value.trim()), words = q.split(/\s+/).filter(Boolean);
-    hits = !q ? [] : all.map((x) => { let s = 0; if (x.a === q || x.b === q) s += 100; if (x.a.startsWith(q) || x.b.startsWith(q)) s += 50; for (const w of words) { if (x.a.includes(w) || x.b.includes(w)) s += 20; else if (x.t.includes(w)) s += 8; else s -= 30; } if (x.t.includes(q)) s += 6; return { ...x, s: s + (x.k === 'pain' ? 2 : 0) }; }).filter((x) => x.s > 0).sort((p, r) => r.s - p.s).slice(0, 14); cur = 0;
+    hits = !q ? [] : all.map((x) => { let s = 0; if (x.a === q || x.b === q) s += 100; if (x.a.startsWith(q) || x.b.startsWith(q)) s += 50; for (const w of words) { if (x.a.includes(w) || x.b.includes(w)) s += 20; else if (x.t.includes(w)) s += 8; else s -= 30; } if (x.t.includes(q)) s += 6; return { ...x, s: s + (x.k === 'pain' ? 2 : x.k === 'point' ? -3 : 0) }; }).filter((x) => x.s > 0).sort((p, r) => r.s - p.s).slice(0, 14); cur = 0;
     put(out, ...(hits.length ? hits.map((x, i) => h('a.hit', { href: `#/${x.id}`, class: i === cur ? 'hit cur' : 'hit', onclick: () => d.close() }, h('strong', L(x.n)), h('span', other(x.n)), h('em', L(KINDS[x.k])))) : [h('p.empty', q ? _('No match. Try a body part, a symptom or an exercise.', '没有找到。试试身体部位、症状或动作名称。') : _('Search in English or Chinese. Everyday words work.', '中英文都能搜，用日常说法就行。'))]));
   };
   inp.addEventListener('input', draw);

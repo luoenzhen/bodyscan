@@ -41,7 +41,7 @@ class Trainer {
     const [skin, rigF] = await Promise.all([openModel('skin'), openModel('rig'), loadSkin(4)]);
     const H = rigF.head, rig = this.rig = new Rig(H), parts = H.len.map((l) => { const o = this._o || 0; this._o = o + l + ((4 - (l % 4)) % 4); const out = new Uint8Array(H.n * 4); MeshoptDecoder.decodeGltfBuffer(out, H.n, 4, new Uint8Array(rigF.buf, rigF.base + o, l), 'ATTRIBUTES'); return out; });
     this.region = parts[2];
-    const clip = { planes: [], outer: false }, make = (g) => { const { geo } = decodeGroup('skin', g, skin.head.groups[g], skin.head, skin.buf, skin.base); const m = tissue('skin', g, clip); m.userData.u.uOpen = { value: 0 }; m.userData.u.uWork = { value: 1 }; if (g === 'skin') m.specularIntensity = 0.45; return { geo, m }; };
+    const clip = { planes: [], outer: false }, make = (g) => { const { geo } = decodeGroup('skin', g, skin.head.groups[g], skin.head, skin.buf, skin.base); const m = tissue('skin', g, clip); m.userData.u.uOpen = { value: 0 }; m.userData.u.uWork = { value: 1 }; m.userData.u.uDoll = { value: 0 }; if (g === 'skin') m.specularIntensity = 0.45; return { geo, m }; };
     this.bones = rig.names.map((n) => { const b = new T.Bone(); b.name = n; b.position.copy(rig.rest[n]); return b; });
     this.root = new T.Group(); this.bones.forEach((b) => this.root.add(b)); this.scene.add(this.root); this.root.updateMatrixWorld(true);
     const sk = make('skin'); sk.geo.setAttribute('skinIndex', new T.Uint8BufferAttribute(parts[0], 4)); sk.geo.setAttribute('skinWeight', new T.Uint8BufferAttribute(parts[1], 4, true));
