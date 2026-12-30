@@ -171,7 +171,8 @@ for L,gs in out.items():
             ex=fibres(v,t,n,s) if L=='muscle' or g=='heart' and 'ventricle' in n or g=='diaphragm' else np.zeros_like(v)
             full[L][g].append((n,s,v,t,f,a[o:o+len(v)],ex)); o+=len(v)
 z=np.load('raw/skin3.npz'); e3=np.load('raw/eyes3.npz')
-full['skin']={'skin':[('Skin','',z['v'],z['t'],np.zeros(len(z['v'])),z['ao'],np.c_[z['uv'],np.zeros(len(z['v']))])],'eyeball':[('Skin','',e3['v'],e3['t'],np.zeros(len(e3['v'])),np.ones(len(e3['v'])),np.zeros((len(e3['v']),3)))]}
+h3=np.load('raw/hair3.npz')
+full['skin']={'hair':[('Skin','',h3['v'],h3['t'],np.zeros(len(h3['v'])),h3['a'],h3['n']*.5+.5)],'skin':[('Skin','',z['v'],z['t'],np.zeros(len(z['v'])),z['ao'],np.c_[z['uv'],np.zeros(len(z['v']))])],'eyeball':[('Skin','',e3['v'],e3['t'],np.zeros(len(e3['v'])),np.ones(len(e3['v'])),np.zeros((len(e3['v']),3)))]}
 out=full
 fd=open('raw/packed.bin','wb'); idx={}
 for L,gs in out.items():

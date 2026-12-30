@@ -37,6 +37,14 @@ for it,lam in enumerate([400,250,150,90,60,40,25,16,10,7,5,4,3,3]):
     A_=(sp.diags(w+1e-4)+lam*LL).tocsc(); lu=splu(A_); d=np.stack([lu.solve(w*step[:,k]) for k in range(3)],1); Y+=d
     # keep the pose symmetric
     print(it,lam,'mean |f| mm',round(float(np.abs(f[w>.5]).mean()*3),2),'inside',int((f<-1).sum()),'move',round(float(np.linalg.norm(d,axis=1).max()),4))
+from scipy.spatial import cKDTree as _K
+for g_ in [k for k in np.unique(G) if k.startswith(('helper-l-eye','helper-r-eye'))]:
+    v_=np.unique(F[G==g_]); d_=Y-X[bv]; out=(~inner); tr=_K(X[bv][out])
+    if 'lash' in g_: _,i_=tr.query(X[v_],k=6); X[v_]+=d_[out][i_].mean(1)
+    else: _,i_=tr.query(X[v_].mean(0)+[0,0,.012],k=40); X[v_]+=d_[out][i_].mean(0)
+for a_,b_ in (('helper-l-eye','helper-r-eye'),):
+    va,vb=np.unique(F[G==a_]),np.unique(F[G==b_]); ca,cb=X[va].mean(0),X[vb].mean(0); m_=(ca*[1,1,1]+cb*[-1,1,1])/2; X[va]+=m_-ca; X[vb]+=m_*[-1,1,1]-cb; print('eye centre',m_)
+np.save('raw/Xeyes.npy',X)
 f=samp(fld,Y); np.savez('raw/fitted.npz',Y=Y,Q=Q,bv=bv,face=face,fold=fold,ear=ear,fing=fing,hand=hand,f=f)
 from preview import shot
 TT=np.concatenate([Q[:,[0,1,2]],Q[:,[0,2,3]]]); e=F[np.isin(G,['helper-l-eye','helper-r-eye'])]; ey=(X,np.concatenate([e[:,[0,1,2]],e[:,[0,2,3]]]),'#f4f4f0')

@@ -45,7 +45,7 @@ b_=np.unique(F[G=='body']); Vh=V[b_]; eyeL=V[np.unique(F[G=='helper-l-eye'])].me
 crown=Vh[:,1].max(); back=Vh[Vh[:,1]>e0[1]][:,2].min(); wid=(Vh[(Vh[:,1]>e0[1]+.03)][:,0]).max()
 crown2=sku[:,1].max()+.0065; back2=sku[:,2].min()-.0065; wid2=sku[sku[:,1]>C[1]+.03][:,0].max()+.0065
 scl_l,scl_r=A['Sclera.l'],A['Sclera.r']; e1=((scl_l.min(0)+scl_l.max(0))/2+(scl_r.min(0)+scl_r.max(0))/2)/2
-ky=(crown2-e1[1])/(crown-e0[1]); kz=(e1[2]-back2)/(e0[2]-back); kx=wid2/wid; print('head scale',kx,ky,kz)
+ky=(crown2-e1[1])/(crown-e0[1]); kz=(e1[2]-back2)/(e0[2]-back); kx=1.035; ky=ky*.985; print('head scale',kx,ky,kz)
 Hs=np.diag([kx,ky,kz]); T['head']=(Hs,e1-Hs@e0)
 for S,SS in(('l','.L'),('r','.R')):
     a,b,c=G_[SS],hd('lowerarm01'+SS),hd('wrist'+SS); ax=np.cross(b-a,c-b); ax/=np.linalg.norm(ax); ax2=N['Eax'+S]; 

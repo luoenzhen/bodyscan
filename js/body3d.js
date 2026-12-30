@@ -1,10 +1,10 @@
 // The 3D body: layered anatomy, a movable scan window, picking and camera.
 import * as T from '../vendor/three-lite.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
-import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone } from './tissue.js';
+import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen } from './tissue.js';
 
 const HOT = new T.Color('#e0301c');
-const MUTE = { light: new T.Color('#cfc6bb'), dark: new T.Color('#6d6862') };
+const MUTE = { light: new T.Color('#8d8781'), dark: new T.Color('#6d6862') };
 const CAGE = ['ribs', 'sternum', 'clavicle', 'scapula'];
 const FULL = [-0.1, 1.85];
 // Muscles that must turn to glass before a deeper one can be seen.
@@ -12,6 +12,47 @@ const COVER = { abs: ['obliques'], midback: ['traps'], rotator: ['traps', 'shoul
 const AMBER = new T.Color('#e79a26');
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return ((h >>> 0) % 1000) / 1000; };
+
+export function decodeGroup(name, g, d, head, buf, base) {
+  const step = head.ext / 65535;
+  const vb = new Uint8Array(d.v * 8), ib = new Uint8Array(d.i * 4);
+  MeshoptDecoder.decodeGltfBuffer(vb, d.v, 8, new Uint8Array(buf, base + d.vo, d.vl), 'ATTRIBUTES');
+  MeshoptDecoder.decodeGltfBuffer(ib, d.i, 4, new Uint8Array(buf, base + d.io, d.il), 'TRIANGLES');
+  const q = new Uint16Array(vb.buffer), idx = new Uint32Array(ib.buffer);
+  const pos = new Float32Array(d.v * 3), col = new Uint8Array(d.v * 3).fill(255), aux = new Uint8Array(d.v * 2), ex = new Float32Array(d.v * 3);
+  let xb = null; if (d.xl) { xb = new Uint8Array(d.v * 8); MeshoptDecoder.decodeGltfBuffer(xb, d.v, 8, new Uint8Array(buf, base + d.xo, d.xl), 'ATTRIBUTES'); xb = new Uint16Array(xb.buffer); }
+  for (let i = 0; i < d.v; i++) {
+    for (let k = 0; k < 3; k++) { pos[3 * i + k] = q[4 * i + k] * step + head.lo[k]; if (xb) ex[3 * i + k] = name === 'skin' ? xb[4 * i + k] / 65535 : xb[4 * i + k] * step + head.lo[k]; else ex[3 * i + k] = pos[3 * i + k]; }
+    const w = q[4 * i + 3]; aux[2 * i] = w >> 15 ? 255 : 0; aux[2 * i + 1] = (w >> 3) & 255;
+  }
+  const c = new T.Color(), tone = new T.Color(colorOf(name, g));
+  const parts = d.s.map(([n, s, t0, tn, cx, cy, cz, hx, hy, hz]) => ({ name: n, side: s, t0, tn, c: [cx, cy, cz], h: [hx, hy, hz] }));
+  for (const p of parts) {
+    const v = name === 'muscle' ? 0.84 + hash(p.name) * 0.32 : name === 'bone' ? 0.94 + hash(p.name) * 0.12 : 1;
+    let own = tone;
+    if (g === 'eyes') own = new T.Color(/Iris/.test(p.name) ? '#5a3a22' : /muscle/.test(p.name) ? '#942a22' : /gland/.test(p.name) ? '#c98f78' : '#efe9e0');
+    if (g === 'teeth' && p.name === 'Gingiva') own = new T.Color('#c0625c');
+    if (g === 'heart' && /artery|vein|sinus|trunk/.test(p.name)) own = new T.Color(/artery/.test(p.name) ? '#c23a2c' : /trunk/.test(p.name) ? '#7b5a78' : '#4a6590');
+    if (g === 'lungs' && /cartilage|Trachea|bronchus|Epiglottis/.test(p.name)) own = new T.Color('#d8c3b0');
+    if (g === 'joints' || g === 'discs') own = new T.Color(/ligament/.test(p.name) ? '#d9cfb8' : '#c3d0cd');
+    c.copy(own).multiplyScalar(v); const rgb = [c.r, c.g, c.b].map((x) => clamp(x, 0, 1) * 255);
+    for (let k = p.t0 * 3; k < (p.t0 + p.tn) * 3; k++) { const i = idx[k]; col[3 * i] = rgb[0]; col[3 * i + 1] = rgb[1]; col[3 * i + 2] = rgb[2]; }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new T.BufferAttribute(col, 3, true));
+  geo.setAttribute('aA', new T.BufferAttribute(aux, 2, true));
+  geo.setAttribute('aX', new T.BufferAttribute(ex, 3)); if (name === 'skin') geo.setAttribute('aW', new T.BufferAttribute(new Float32Array(d.v), 1));
+  geo.setIndex(new T.BufferAttribute(idx, 1));
+  if (g === 'hair') { const n = new Float32Array(ex.length); for (let i = 0; i < n.length; i++) n[i] = ex[i] * 2 - 1; geo.setAttribute('normal', new T.BufferAttribute(n, 3)); } else if (name === 'skin' && g === 'skin') smoothSeams(geo, pos, idx); else geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return { geo, parts };
+}
+export const openModel = async (name) => {
+  const res = await fetch(new URL(`../models/${name}.bin`, import.meta.url)); if (!res.ok) throw new Error(`models/${name}.bin ${res.status}`);
+  const buf = await res.arrayBuffer(); await MeshoptDecoder.ready; const hl = new DataView(buf).getUint32(0, true);
+  return { buf, base: 4 + hl, head: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))) };
+};
 
 export class Body3D {
   constructor(canvas, on = {}) {
@@ -28,14 +69,14 @@ export class Body3D {
     this.r.localClippingEnabled = true;
     this.scene = new T.Scene();
     this.camera = new T.PerspectiveCamera(26, 1, 0.05, 20);
-    this.r.toneMapping = T.ACESFilmicToneMapping; this.r.outputColorSpace = T.SRGBColorSpace;
+    this.r.toneMapping = T.ACESFilmicToneMapping; this.r.outputColorSpace = T.SRGBColorSpace; this.r.toneMappingExposure = 1.12;
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap; this.r.shadowMap.autoUpdate = false;
     this.scene.environment = studio(this.r);
-    this.key = new T.DirectionalLight('#fff1e2', 2.6); this.key.castShadow = true;
+    this.key = new T.DirectionalLight('#fff0e0', 3.3); this.key.castShadow = true;
     const sh = this.key.shadow; sh.mapSize.set(2048, 2048); sh.bias = -0.0006; sh.normalBias = 0.0035; sh.radius = 7;
     Object.assign(sh.camera, { left: -1, right: 1, top: 1.05, bottom: -1.05, near: 0.5, far: 8 }); sh.camera.updateProjectionMatrix();
     this.scene.add(this.key, this.key.target);
-    this.rim = new T.DirectionalLight('#e4f1ff', 1.5); this.scene.add(this.rim, this.rim.target);
+    this.rim = new T.DirectionalLight('#eef6ff', 3.2); this.scene.add(this.rim, this.rim.target);
     this.floor = new T.Mesh(new T.PlaneGeometry(6, 6), new T.ShadowMaterial({ opacity: 0.2 })); this.floor.rotation.x = -Math.PI / 2; this.floor.position.y = -0.002; this.floor.receiveShadow = true; this.floor.raycast = () => {}; this.scene.add(this.floor);
     // Dark contact patches under the feet.
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(8,24,18,.62)'); gr.addColorStop(0.45, 'rgba(8,24,18,.30)'); gr.addColorStop(1, 'rgba(8,24,18,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
@@ -53,46 +94,11 @@ export class Body3D {
   load(name) {
     return (this.loading[name] ??= (async () => {
       if (name === 'skin') await loadSkin(Math.min(8, this.r.capabilities.getMaxAnisotropy()));
-      const res = await fetch(new URL(`../models/${name}.bin`, import.meta.url));
-      if (!res.ok) throw new Error(`models/${name}.bin ${res.status}`);
-      const buf = await res.arrayBuffer();
-      await MeshoptDecoder.ready;
-      const hl = new DataView(buf).getUint32(0, true);
-      const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
-      const base = 4 + hl, layer = { group: new T.Group(), parts: {} };
-      const step = head.ext / 65535;
+      const { buf, base, head } = await openModel(name);
+      const layer = { group: new T.Group(), parts: {} };
+      
       for (const [g, d] of Object.entries(head.groups)) {
-        const vb = new Uint8Array(d.v * 8), ib = new Uint8Array(d.i * 4);
-        MeshoptDecoder.decodeGltfBuffer(vb, d.v, 8, new Uint8Array(buf, base + d.vo, d.vl), 'ATTRIBUTES');
-        MeshoptDecoder.decodeGltfBuffer(ib, d.i, 4, new Uint8Array(buf, base + d.io, d.il), 'TRIANGLES');
-        const q = new Uint16Array(vb.buffer), idx = new Uint32Array(ib.buffer);
-        const pos = new Float32Array(d.v * 3), col = new Uint8Array(d.v * 3).fill(255), aux = new Uint8Array(d.v * 2), ex = new Float32Array(d.v * 3);
-        let xb = null; if (d.xl) { xb = new Uint8Array(d.v * 8); MeshoptDecoder.decodeGltfBuffer(xb, d.v, 8, new Uint8Array(buf, base + d.xo, d.xl), 'ATTRIBUTES'); xb = new Uint16Array(xb.buffer); }
-        for (let i = 0; i < d.v; i++) {
-          for (let k = 0; k < 3; k++) { pos[3 * i + k] = q[4 * i + k] * step + head.lo[k]; if (xb) ex[3 * i + k] = name === 'skin' ? xb[4 * i + k] / 65535 : xb[4 * i + k] * step + head.lo[k]; else ex[3 * i + k] = pos[3 * i + k]; }
-          const w = q[4 * i + 3]; aux[2 * i] = w >> 15 ? 255 : 0; aux[2 * i + 1] = (w >> 3) & 255;
-        }
-        const c = new T.Color(), tone = new T.Color(colorOf(name, g));
-        const parts = d.s.map(([n, s, t0, tn, cx, cy, cz, hx, hy, hz]) => ({ name: n, side: s, t0, tn, c: [cx, cy, cz], h: [hx, hy, hz] }));
-        for (const p of parts) {
-          const v = name === 'muscle' ? 0.84 + hash(p.name) * 0.32 : name === 'bone' ? 0.94 + hash(p.name) * 0.12 : 1;
-          let own = tone;
-          if (g === 'eyes') own = new T.Color(/Iris/.test(p.name) ? '#5a3a22' : /muscle/.test(p.name) ? '#942a22' : /gland/.test(p.name) ? '#c98f78' : '#efe9e0');
-          if (g === 'teeth' && p.name === 'Gingiva') own = new T.Color('#c0625c');
-          if (g === 'heart' && /artery|vein|sinus|trunk/.test(p.name)) own = new T.Color(/artery/.test(p.name) ? '#c23a2c' : /trunk/.test(p.name) ? '#7b5a78' : '#4a6590');
-          if (g === 'lungs' && /cartilage|Trachea|bronchus|Epiglottis/.test(p.name)) own = new T.Color('#d8c3b0');
-          if (g === 'joints' || g === 'discs') own = new T.Color(/ligament/.test(p.name) ? '#d9cfb8' : '#c3d0cd');
-          c.copy(own).multiplyScalar(v); const rgb = [c.r, c.g, c.b].map((x) => clamp(x, 0, 1) * 255);
-          for (let k = p.t0 * 3; k < (p.t0 + p.tn) * 3; k++) { const i = idx[k]; col[3 * i] = rgb[0]; col[3 * i + 1] = rgb[1]; col[3 * i + 2] = rgb[2]; }
-        }
-        const geo = new T.BufferGeometry();
-        geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-        geo.setAttribute('color', new T.BufferAttribute(col, 3, true));
-        geo.setAttribute('aA', new T.BufferAttribute(aux, 2, true));
-        geo.setAttribute('aX', new T.BufferAttribute(ex, 3));
-        geo.setIndex(new T.BufferAttribute(idx, 1));
-        if (name === 'skin' && g === 'skin') smoothSeams(geo, pos, idx); else geo.computeVertexNormals();
-        geo.computeBoundingSphere();
+        const { geo, parts } = decodeGroup(name, g, d, head, buf, base);
         const mesh = new T.Mesh(geo, tissue(name, g, this.#clip(name)));
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.userData = { layer: name, group: g, parts };
@@ -116,11 +122,12 @@ export class Body3D {
   }
 
   // ---------- state ----------
-  setTheme(dark) { this.dark = dark; this.scene.environmentIntensity = dark ? 0.5 : 0.78; this.floor.material.opacity = dark ? 0.4 : 0.2; this.apply(); }
+  setTheme(dark) { this.dark = dark; this.scene.environmentIntensity = 0.95; this.floor.material.opacity = 0.5; this.apply(); }
   setTone(i) { setTone(i); this.poke(); }
   setMode(mode, { window: win } = {}) {
     this.mode = mode; this.sel = null;
-    const need = { pain: ['skin', 'muscle', 'bone'], muscles: ['skin', 'muscle', 'bone'], organs: ['skin', 'organ', 'bone'], bones: ['skin', 'bone'] }[mode];
+    setOpen(mode === 'open');
+    const need = { open: ['skin', 'organ', 'vessel', 'bone', 'nerve'], vessels: ['skin', 'vessel', 'bone', 'organ'], nerves: ['skin', 'nerve', 'bone', 'organ'], pain: ['skin', 'muscle', 'bone'], muscles: ['skin', 'muscle', 'bone'], organs: ['skin', 'organ', 'bone'], bones: ['skin', 'bone'] }[mode];
     need.forEach((n) => this.load(n).catch((e) => this.on.error?.(e)));
     this.setBand(...(win || (mode === 'pain' ? [1.1, 1.42] : FULL)));
     this.apply();
@@ -139,14 +146,18 @@ export class Body3D {
     for (const [l, g] of sel?.groups || []) (g === '*' ? Object.keys(L[l]?.parts || {}) : [g]).forEach((x) => on.add(l + '/' + x));
     for (const k of sel?.keys || []) key.add(k.layer + '/' + k.group);
     const hasKeys = key.size > 0, organKey = (sel?.keys || []).some((k) => k.layer === 'organ');
-    const base = { pain: { muscle: 1, bone: 1 }, muscles: { muscle: 1, bone: 1 }, organs: { organ: 1, bone: 1 }, bones: { bone: 1 } }[mode];
+    const base = { open: { organ: 1, vessel: 1, bone: 1, nerve: 1 }, vessels: { vessel: 1, bone: 1, organ: 1 }, nerves: { nerve: 1, bone: 1, organ: 1 }, pain: { muscle: 1, bone: 1 }, muscles: { muscle: 1, bone: 1 }, organs: { organ: 1, bone: 1 }, bones: { bone: 1 } }[mode];
     for (const [name, layer] of Object.entries(L)) {
       const wanted = name === 'skin' || base[name] || this.extra.has(name) || [...on, ...key].some((x) => x.startsWith(name + '/'));
       layer.group.visible = !!wanted;
       if (!wanted) continue;
       for (const [g, mesh] of Object.entries(layer.parts)) {
+        if (name === 'vessel' || name === 'nerve') { // rib vessels and nerves would cross the open chest
+          const u = mesh.userData, hide = mode === 'open'; if (!u.full) { u.full = mesh.geometry.index; const a = u.full.array.slice(); for (const p of u.parts) if (/ntercostal|nternal thoracic/.test(p.name)) a.fill(a[0], p.t0 * 3, (p.t0 + p.tn) * 3); u.cut = new T.BufferAttribute(a, 1); }
+          const want = hide ? u.cut : u.full; if (mesh.geometry.index !== want) mesh.geometry.setIndex(want);
+        }
         const id = name + '/' + g; mesh.userData.key = key.has(id);
-        if (name === 'skin') { const lit = on.has(id); this.#look(mesh, { show: true, lift: lit ? 0.12 : 0 }); mesh.material.clippingPlanes = lit ? [] : [this.outTop, this.outBot]; continue; }
+        if (name === 'skin') { const lit = on.has(id); this.#look(mesh, { show: true, lift: lit ? 0.12 : 0 }); mesh.material.clippingPlanes = lit || mode === 'open' ? [] : [this.outTop, this.outBot]; if (mode === 'open') mesh.castShadow = false; continue; }
         if (hasKeys) {
           if (key.has(id)) this.#look(mesh, { op: name === 'muscle' || (name === 'nerve') || name === 'vessel' ? 0.3 : 1, mix: name === 'muscle' ? 0.35 : 0, to: mute });
           else if (name === 'muscle') this.#look(mesh, { show: !organKey, op: 0.13, mix: 0.5, to: mute });
@@ -165,6 +176,9 @@ export class Body3D {
           else this.#look(mesh, { op: 0.35 });
           continue;
         }
+        if (mode === 'open' && ((name === 'bone' && ['ribs', 'sternum', 'clavicle', 'skull', 'mandible'].includes(g)) || (name === 'organ' && ['lymph', 'diaphragm', 'teeth', 'eyes', 'brain'].includes(g)))) { this.#look(mesh, { show: false }); continue; }
+        if ((mode === 'vessels' || mode === 'nerves') && name === 'bone') { this.#look(mesh, { op: 0.22, mix: 0.2, to: mute }); continue; }
+        if ((mode === 'vessels' || mode === 'nerves') && name === 'organ') { const k = mode === 'vessels' ? ['heart', 'kidneys', 'liver'] : ['brain']; this.#look(mesh, { show: k.includes(g), op: g === 'liver' ? 0.3 : 1 }); continue; }
         if (name === 'organ' && g === 'lymph') this.#look(mesh, { show: false });
         else if (mode === 'organs' && name === 'bone') this.#look(mesh, { op: [...CAGE, 'skull', 'mandible', 'pelvis'].includes(g) ? 0.2 : 1 });
         else if (this.extra.size && !this.extra.has(name) && name === 'muscle') this.#look(mesh, { op: 0.16, mix: 0.4, to: mute });
@@ -186,7 +200,7 @@ export class Body3D {
       const g = new T.BufferGeometry();
       g.setAttribute('position', mesh.geometry.getAttribute('position')); g.setAttribute('normal', mesh.geometry.getAttribute('normal')); g.setAttribute('color', mesh.geometry.getAttribute('color'));
       g.setIndex(mesh.geometry.getIndex()); g.setDrawRange(p.t0 * 3, p.tn * 3); g.boundingSphere = mesh.geometry.boundingSphere;
-      g.setAttribute('aA', mesh.geometry.getAttribute('aA')); g.setAttribute('aX', mesh.geometry.getAttribute('aX'));
+      if (k.layer === 'skin') g.setAttribute('aW', mesh.geometry.getAttribute('aW')); g.setAttribute('aA', mesh.geometry.getAttribute('aA')); g.setAttribute('aX', mesh.geometry.getAttribute('aX'));
       const m = tissue(k.layer, k.group, this.#clip(k.layer)); Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const u = m.userData.u; u.uLift.value = k.layer === 'muscle' ? 0.24 : 0.12;
       if (k.layer === 'bone' || k.layer === 'nerve') { u.uMix.value = k.layer === 'bone' ? 0.42 : 0.5; u.uTo.value.copy(AMBER); }
@@ -225,9 +239,9 @@ export class Body3D {
   aim({ yaw, pitch = 0.02, y = 0.86, x = 0, z = 0, fit = 1.86 } = {}) {
     this.home = { x, y, z, fit };
     const a = this.aspect || 1, half = Math.tan((13 * Math.PI) / 180), H = this.hgt || 700;
-    const wide = fit > 1.5 ? 0.78 : fit * 0.72, top = this.padTop ?? 84;
+    const wide = fit > 1.5 ? 0.78 : fit * 0.72, top = this.padTop ?? 26;
     // Leave room for the mode switch at the top of the stage.
-    if (fit > 1.5) { fit = (1.72 * H) / (H - top - 16); y = fit / 2 - (16 / H) * fit; } else y += ((top / 2) / H) * fit;
+    if (fit > 1.5) { const bot = (this.padBot || 0) + 16; fit = (1.72 * H) / (H - top - bot); y = fit / 2 - (bot / H) * fit; } else { const pb = this.padBot || 0; fit *= H / (H - pb); y -= ((pb / 2) / H) * fit; }
     const dist = Math.max(fit / (2 * half), wide / (2 * half * a));
     if (yaw !== undefined) { let d = (yaw - this.cam.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.to.yaw = this.cam.yaw + d; }
     Object.assign(this.to, { pitch, y, x, z, dist });
@@ -270,7 +284,9 @@ export class Body3D {
     const want = busy && this.slow ? Math.max(0.75, this.dpr * 0.55) : this.dpr;
     if (this.ratio !== want) { this.ratio = want; this.r.setPixelRatio(want); this.r.setSize(this.w, this.hgt, false); }
     const t0 = performance.now(); this.r.render(this.scene, this.camera);
-    if (busy) { this.cost = (this.cost || 16) * 0.8 + Math.max(dt * 1000, performance.now() - t0) * 0.2; if (this.cost > 34) this.slow = true; }
+    // Judge speed only from steady frames; a throttled background tab must not switch quality down.
+    const gap = t - (this.prev || 0); this.prev = t;
+    if (busy && gap > 0 && gap < 260 && !document.hidden) { this.tally = (this.tally || 0) + (gap > 40 || performance.now() - t0 > 40 ? 1 : -1); this.tally = clamp(this.tally, 0, 14); if (this.tally >= 14) this.slow = true; }
     if (busy && this.slow) { clearTimeout(this.rest); this.rest = setTimeout(() => this.poke(), 160); }
     this.on.frame?.({ lo, hi, full: hi - lo > 1.6, marks: Array.from(this.marks || [], (m) => m && this.project(m)) });
     if (moving) this.raf ||= requestAnimationFrame((x) => this.#frame(x));
@@ -285,6 +301,7 @@ export class Body3D {
     const [lo, hi] = this.band;
     for (const h of this.ray.intersectObjects(list, false)) {
       const { layer, group, parts } = h.object.userData, inside = h.point.y > lo && h.point.y < hi;
+      if (layer === 'skin' && this.mode === 'open' && isOpen(h.point, h.face.normal.z)) continue;
       if (layer === 'skin' ? inside && h.object.material.clippingPlanes.length : !inside) continue;
       const f = h.faceIndex, part = parts.find((p) => f >= p.t0 && f < p.t0 + p.tn) || parts[0];
       return { layer, group, part, point: h.point };
@@ -321,7 +338,7 @@ export class Body3D {
     c.addEventListener('pointerleave', () => { clearTimeout(this.ht); this.on.hover?.(null); });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('wheel', (e) => {
-      e.preventDefault();
+      if (this.scrolls && !e.ctrlKey) return; e.preventDefault();
       const k = Math.exp(clamp(e.deltaY, -80, 80) * 0.0022), old = this.to.dist; this.to.dist = clamp(old * k, 0.55, 7.5);
       const [, py] = at(e), wy = this.worldY(py); this.to.y = clamp(this.to.y + (wy - this.to.y) * (1 - this.to.dist / old), 0, 1.7); this.poke();
     }, { passive: false });
