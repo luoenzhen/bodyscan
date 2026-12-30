@@ -12,14 +12,14 @@ import { tcmMap } from './tcm.js';
 const YAW = { front: 0.16, back: Math.PI - 0.3, side: 1.25 };
 const LAYERS = [['open', ['Opened up', '打开看'], '#d9806a'], ['pain', ['Skin', '皮肤'], '#dcae92'], ['muscles', ['Muscles', '肌肉'], '#b04434'], ['organs', ['Organs', '器官'], '#dd8d8a'], ['vessels', ['Vessels', '血管'], '#2f6fc4'], ['nerves', ['Nerves', '神经'], '#f0c04a'], ['bones', ['Bones', '骨骼'], '#e0cda4']];
 const REGIONS = [
-  { id: 'head', y: 1.62, fit: 0.5, n: ['Head', '头部'], p: ['head', 'jaw'], m: ['face', 'jawmuscles'], o: ['brain', 'eyes', 'teeth', 'tonsils'], b: ['skull', 'mandible'] },
-  { id: 'neck', y: 1.45, fit: 0.5, n: ['Neck and throat', '颈部与喉咙'], p: ['neck', 'throat'], m: ['neck', 'traps', 'throat'], o: ['thyroid', 'oesophagus', 'lymph'], b: ['neckbones'] },
-  { id: 'chest', y: 1.28, fit: 0.75, n: ['Chest and shoulders', '胸部与肩膀'], p: ['chest', 'shoulder', 'upperback'], m: ['chest', 'shoulders', 'rotator', 'midback', 'lats', 'ribmuscles'], o: ['heart', 'lungs', 'diaphragm'], b: ['clavicle', 'ribs', 'sternum', 'scapula', 'upperspine'] },
-  { id: 'belly', y: 1.06, fit: 0.65, n: ['Belly and back', '腹部与腰背'], p: ['belly', 'lowerback', 'flank'], m: ['abs', 'obliques', 'lowerback'], o: ['stomach', 'liver', 'gallbladder', 'pancreas', 'spleen', 'kidneys', 'adrenals', 'smallbowel', 'largebowel', 'appendix'], b: ['lowerspine', 'discs'] },
-  { id: 'arm', y: 1.0, x: 0.2, fit: 0.75, n: ['Arms and hands', '手臂与手'], p: ['elbow', 'wrist'], m: ['biceps', 'triceps', 'forearms', 'handmuscles'], o: ['arteries', 'nerves'], b: ['humerus', 'forearmbones', 'handbones'] },
-  { id: 'hip', y: 0.88, fit: 0.6, n: ['Hips and pelvis', '髋部与骨盆'], p: ['hip', 'groin'], m: ['glutes', 'hipflexors', 'pelvicfloor'], o: ['bladder'], b: ['pelvis'] },
-  { id: 'thigh', y: 0.6, fit: 0.75, n: ['Thighs and knees', '大腿与膝盖'], p: ['thigh', 'knee'], m: ['quads', 'hamstrings', 'adductors', 'itband'], o: [], b: ['femur', 'patella', 'joints'] },
-  { id: 'foot', y: 0.22, fit: 0.62, n: ['Lower legs and feet', '小腿与脚'], p: ['calf', 'foot'], m: ['calves', 'shins', 'footmuscles'], o: [], b: ['shinbones', 'footbones'] },
+  { id: 'head', y: 1.62, fit: 0.5, n: ['Head', '头部'], s: ['Head', '头'], p: ['head', 'jaw'], m: ['face', 'jawmuscles'], o: ['brain', 'eyes', 'teeth', 'tonsils'], b: ['skull', 'mandible'] },
+  { id: 'neck', y: 1.45, fit: 0.5, n: ['Neck and throat', '颈部与喉咙'], s: ['Neck', '颈'], p: ['neck', 'throat'], m: ['neck', 'traps', 'throat'], o: ['thyroid', 'oesophagus', 'lymph'], b: ['neckbones'] },
+  { id: 'chest', y: 1.28, fit: 0.75, n: ['Chest and shoulders', '胸部与肩膀'], s: ['Chest', '胸肩'], p: ['chest', 'shoulder', 'upperback'], m: ['chest', 'shoulders', 'rotator', 'midback', 'lats', 'ribmuscles'], o: ['heart', 'lungs', 'diaphragm'], b: ['clavicle', 'ribs', 'sternum', 'scapula', 'upperspine'] },
+  { id: 'belly', y: 1.06, fit: 0.65, n: ['Belly and back', '腹部与腰背'], s: ['Belly', '腹腰'], p: ['belly', 'lowerback', 'flank'], m: ['abs', 'obliques', 'lowerback'], o: ['stomach', 'liver', 'gallbladder', 'pancreas', 'spleen', 'kidneys', 'adrenals', 'smallbowel', 'largebowel', 'appendix'], b: ['lowerspine', 'discs'] },
+  { id: 'arm', y: 1.0, x: 0.2, fit: 0.75, n: ['Arms and hands', '手臂与手'], s: ['Arms', '手臂'], p: ['elbow', 'wrist'], m: ['biceps', 'triceps', 'forearms', 'handmuscles'], o: ['arteries', 'nerves'], b: ['humerus', 'forearmbones', 'handbones'] },
+  { id: 'hip', y: 0.88, fit: 0.6, n: ['Hips and pelvis', '髋部与骨盆'], s: ['Hips', '髋'], p: ['hip', 'groin'], m: ['glutes', 'hipflexors', 'pelvicfloor'], o: ['bladder'], b: ['pelvis'] },
+  { id: 'thigh', y: 0.6, fit: 0.75, n: ['Thighs and knees', '大腿与膝盖'], s: ['Thighs', '大腿'], p: ['thigh', 'knee'], m: ['quads', 'hamstrings', 'adductors', 'itband'], o: [], b: ['femur', 'patella', 'joints'] },
+  { id: 'foot', y: 0.22, fit: 0.62, n: ['Lower legs and feet', '小腿与脚'], s: ['Feet', '小腿'], p: ['calf', 'foot'], m: ['calves', 'shins', 'footmuscles'], o: [], b: ['shinbones', 'footbones'] },
 ];
 // Rough height of each entry, for matching the list to the scan bar.
 const HEIGHT = { neck: 1.46, traps: 1.36, shoulders: 1.35, rotator: 1.34, chest: 1.28, biceps: 1.2, triceps: 1.2, forearms: 1.0, abs: 1.06, obliques: 1.06, lats: 1.18, midback: 1.32, lowerback: 1.05, glutes: 0.9, hipflexors: 0.97, quads: 0.64, hamstrings: 0.62, adductors: 0.7, calves: 0.28, shins: 0.26, pelvicfloor: 0.82, face: 1.59, jawmuscles: 1.57, throat: 1.49, ribmuscles: 1.25, handmuscles: 0.79, itband: 0.68, footmuscles: 0.05,
@@ -151,7 +151,7 @@ const col = (t, kind, list, src) => list.length ? h('div.col', h('h3', t), h('ul
 function drawRegions() {
   if (!index) return;
   const r = reg;
-  put(index.querySelector('.regions'), REGIONS.map((x) => h('button', { type: 'button', 'aria-expanded': String(r === x), onclick: () => { r === x ? (reg = null, body?.aim({ yaw: YAW.front })) : focusRegion(x); drawRegions(); } }, L(x.n))), ...(phone() ? [['guides', 'list', _('All guides', '全部指南')], ['quiz', 'check', _('Test yourself', '考考自己')]].map(([to, ic, t]) => h('a', { href: '#/' + to }, icon(ic), t)) : []));
+  put(index.querySelector('.regions'), REGIONS.map((x) => h('button', { type: 'button', 'aria-expanded': String(r === x), 'aria-label': L(x.n), onclick: () => { r === x ? (reg = null, body?.aim({ yaw: YAW.front })) : focusRegion(x); drawRegions(); } }, L(phone() ? x.s : x.n))));
   const old = panel.querySelector('.pop'); old?.remove(); panel.querySelector('.pop-open')?.remove(); root.dataset.pop = 'closed';
   if (r) {
     const [, pop] = popup(root, { label: L(r.n), tools: h('h2', L(r.n)), onfit: () => { if (root.dataset.pop === 'closed' && reg) { reg = null; body?.aim({ yaw: YAW.front }); drawRegions(); } else refit(); } }, h('div.cols', col(_('What hurts', '疼痛'), 'pain', r.p, PAIN), col(_('Muscles', '肌肉'), 'muscle', r.m, MUSCLES), col(_('Organs', '器官'), 'organ', r.o, ORGANS), col(_('Bones', '骨骼'), 'bone', r.b, BONES)));
@@ -161,6 +161,7 @@ function drawRegions() {
 }
 function listPanel() {
   index = h('div.index-home', h('header', h('h1', { tabindex: -1 }, _('Open up your body', '打开你的身体')), h('p', _('Choose a region, or tap anything you see.', '选一个部位，或直接点你看到的任何东西。')), h('div.regions', { role: 'group', 'aria-label': _('Body regions', '身体部位') }), h('a.sos', { href: '#/aid' }, icon('phone'), _(`Emergency? Call ${region().num}`, `紧急情况？拨打 ${region().num}`)), h('p.more', h('a', { href: '#/guides' }, _('All guides', '全部指南')), h('a', { href: '#/quiz' }, _('Test yourself', '考考自己')), h('a', { href: '#/about' }, _('About', '关于'))))); delete root.dataset.pop;
+  if (phone()) index.append(h('nav.corner', { 'aria-label': _('More', '更多') }, h('a', { href: '#/guides' }, icon('list'), _('Guides', '指南')), h('a', { href: '#/quiz' }, icon('check'), _('Quiz', '测验'))));
   put(panel, index); drawRegions();
 }
 function backTo() { return h('a.backlink', { href: '#/' }, icon('back'), _('Back to the body', '返回身体')); }

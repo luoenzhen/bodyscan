@@ -3,6 +3,11 @@ import { h, _, icon } from './core.js';
 export const flat = () => innerHeight <= 500 && innerWidth > innerHeight; // a phone held sideways
 export const phone = () => innerWidth <= 860 || flat();
 let current = null;
+// Short tab names, so that all of a guide's tabs fit across a phone. null: a side note that needs no tab of its own.
+const TAB = { 'On the body': ['Map', '标注'], 'Check these first': ['Urgent', '警示'], 'What it often is': ['Causes', '原因'], 'Do this today': ['Today', '今天'], 'Moves that help': ['Moves', '动作'], 'So it does not come back': ['Prevent', '预防'], 'Checked against': null, 'The muscles here': ['Muscles', '肌肉'], 'A sign it needs work': null, 'How often': null, 'Good to know': null, 'Watch for': null, 'Train it': ['Train', '锻炼'], 'Stretch it': ['Stretch', '拉伸'], 'Common mistakes': ['Mistakes', '错误'], 'If it hurts': ['Pain', '疼痛'], 'Get checked if you notice': ['Signs', '信号'], 'What harms it': ['Harm', '伤害'], 'Look after it': ['Care', '保养'], 'If it hurts here': ['Pain', '疼痛'], 'Keep bones strong': ['Care', '保养'], 'Traditionally linked with': ['Uses', '主治'], 'Traditionally used for': ['Uses', '主治'], 'Where it is': ['Where', '定位'], 'Press it yourself': ['Press', '按揉'], 'What lies beneath': ['Beneath', '穴下'], 'On this meridian': ['Meridian', '经脉'], 'Take care': ['Care', '注意'], 'What research says': ['Research', '研究'], '研究怎么说': 'What research says',
+  先核对这些信号: 'Check these first', 常见原因: 'What it often is', 今天就做: 'Do this today', 有帮助的动作: 'Moves that help', 避免复发: 'So it does not come back', 参考来源: 'Checked against', 这里的肌肉: 'The muscles here', 需要锻炼的信号: 'How often', 多久练一次: 'How often', 小知识: 'How often', 留意: 'How often', 怎么练: 'Train it', 怎么拉伸: 'Stretch it', 常见错误: 'Common mistakes', 如果疼: 'If it hurts', 出现这些情况要检查: 'Get checked if you notice', 什么会伤害它: 'What harms it', 怎么保养: 'Look after it', 如果这里疼: 'If it hurts here', 让骨头更强壮: 'Keep bones strong', 传统主治范围: 'Traditionally linked with', 传统主治: 'Traditionally used for', 自己按揉: 'Press it yourself', 穴下解剖: 'What lies beneath', 所属经脉: 'On this meridian', 注意: 'Take care' };
+TAB['图上标注'] = 'On the body';
+const tabName = (t) => { let v = TAB[t]; if (typeof v === 'string') v = TAB[v]; return v === null ? null : v ? _(v[0], v[1]) : t; };
 // Bring the sheet to half height so the body can be seen above it.
 export const showBody = () => { if (phone() && current?.isConnected && current.root.dataset.pop !== 'open') current.set('open'); };
 export function popup(root, { tools = [], label, onfit, close = true }, ...kids) {
@@ -35,12 +40,14 @@ export function popup(root, { tools = [], label, onfit, close = true }, ...kids)
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); set('closed', true); } });
   // ---- section tabs, made from the headings and kept in step while scrolling ----
   if (jump) {
-    let links = [], busy = 0;
+    let links = [], busy = 0, wide = 0;
+    // Tabs close up until they all fit; only if that is not enough do they take a second line.
+    const fit = () => { if (!jump.clientWidth || jump.clientWidth === wide) return; wide = jump.clientWidth; jump.classList.remove('lines'); for (const k of [1, .92, .85, .79]) { jump.style.setProperty('--k', k); if (jump.scrollWidth <= jump.clientWidth) return; } jump.style.setProperty('--k', .92); jump.classList.add('lines'); };
     const top = (s) => s.getBoundingClientRect().top - inner.getBoundingClientRect().top + inner.scrollTop;
     const mark = () => { if (!links.length || !inner.clientHeight || performance.now() < busy) return; const y = inner.scrollTop + 40, end = inner.scrollTop + inner.clientHeight >= inner.scrollHeight - 4; let on = links[0]; for (const l of links) if (top(l.s) <= y) on = l; if (end && inner.scrollTop > 0) on = links.at(-1); pick(on); };
     const pick = (on) => links.forEach((l) => { const y = l === on; if (y !== (l.b.getAttribute('aria-current') === 'true')) { l.b.setAttribute('aria-current', String(y)); if (y) jump.scrollTo({ left: l.b.offsetLeft - 60 }); } });
-    const build = () => { const hs = [...inner.querySelectorAll('h2')].filter((e) => e.textContent.trim()); if (hs.length === links.length && hs.every((e, i) => e === links[i].e)) return; links = hs.map((e) => { const s = e.closest('section') || e, l = { e, s }; l.b = h('button', { type: 'button', 'aria-current': 'false', onclick: () => { busy = performance.now() + 500; pick(l); inner.scrollTo({ top: Math.max(0, top(s) - 12) }); } }, e.textContent); return l; }); jump.replaceChildren(...links.map((l) => l.b)); jump.hidden = links.length < 2; mark(); };
-    inner.addEventListener('scroll', mark, { passive: true }); new MutationObserver(build).observe(inner, { childList: true, subtree: true }); new ResizeObserver(mark).observe(inner); build();
+    const build = () => { const hs = [...inner.querySelectorAll('h2')].filter((e) => e.textContent.trim() && tabName(e.textContent.trim()) !== null); if (hs.length === links.length && hs.every((e, i) => e === links[i].e)) return; links = hs.map((e) => { const s = e.closest('section') || e, l = { e, s }; l.b = h('button', { type: 'button', 'aria-current': 'false', onclick: () => { busy = performance.now() + 500; pick(l); inner.scrollTo({ top: Math.max(0, top(s) - 12) }); } }, tabName(e.textContent.trim())); return l; }); jump.replaceChildren(...links.map((l) => l.b)); jump.hidden = links.length < 2; wide = 0; fit(); mark(); };
+    inner.addEventListener('scroll', mark, { passive: true }); new MutationObserver(build).observe(inner, { childList: true, subtree: true }); new ResizeObserver(() => { fit(); mark(); }).observe(inner); build();
   }
   el.root = root; el.set = set; current = el; root.dataset.pop = 'open';
   return [open, el];
