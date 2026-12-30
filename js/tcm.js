@@ -5,7 +5,7 @@ import { MERIDIANS, KNOWN, STARTERS, FOR, PHASES, CYCLE, TRIGRAMS, YINYANG, BASI
 import { structName } from './data/names.js';
 import { MUSCLES } from './data/muscles.js';
 import { ORGANS, BONES } from './data/organs.js';
-import { popup } from './popup.js';
+import { popup, phone } from './popup.js';
 
 const mer = (id) => MERIDIANS.find((m) => m.id === id);
 const code = new Map(POINTS.map((p) => [p[0], p]));
@@ -56,21 +56,24 @@ export function tcmMap({ root, stage, panel, body, capt, failed, refit, tools, p
   const [, kind, id] = parts, cv = stage.querySelector('.pins'), p = kind === 'p' ? code.get(id) : null, m = kind === 'm' ? mer(id) : null;
   if (kind && !p && !m) { go('/tcm'); }
   const line = m?.id || (p ? lineOf(p[0]) : null), title = p ? pName(p) : m ? [m.n[0] + (m.n[0].includes('vessel') ? '' : ' meridian'), zhName(m)] : ['Meridians and points', '经络与穴位'];
-  const drawViews = () => put(stage.querySelector('.peel'), h('span.peel-t', _('Look beneath', '往里看')), h('div', { role: 'group', 'aria-label': _('Look beneath the points', '查看穴位下的结构') }, VIEWS.map(([v, n, c]) => h('button', { type: 'button', 'aria-pressed': String(v === view), onclick: () => { view = v; drawViews(); paint(); } }, h('i', { style: `background:${c}` }), L(n)))));
+  const drawViews = () => put(stage.querySelector('.peel'), h('span.peel-t', _('Look beneath', '往里看')), h('div', { role: 'group', 'aria-label': _('Look beneath the points', '查看穴位下的结构') }, VIEWS.map(([v, n, c]) => h('button', { type: 'button', 'aria-pressed': String(v === view), onclick: () => { view = v; drawViews(); paint(); } }, h('i', { style: `background:${c}` }), phone() && v === 'tcm' ? _('Bronze', '铜人') : L(n)))));
   const paint = () => { if (!body) return; if (body.mode !== view) body.setMode(view); body.setBand(-0.1, 1.85, true); body.select(null); if (pins) { pins.zh = store.lang === 'zh'; pins.show(true, { line, point: p?.[0], bronze: view === 'tcm' }); } };
   drawViews();
   if (p || m) {
     const back = h('a.backlink', { href: p && line && !m ? `#/tcm/m/${line}` : '#/tcm' }, icon('back'), p && line ? L(mer(line).n) : _('All meridians', '全部经脉'));
     const lead = m && store.lang === 'en' && m.full[0];
-    const [open, pop] = popup(root, { label: L(title), tools: tools(title, `tcm/${kind}/${id}`), onfit: refit }, h('div.tcm-body', p ? pointBody(p) : merBody(m)));
-    put(panel, h('div.banner', back, h('header.p-top', h('h1', { tabindex: -1 }, p ? _(p[2], p[1]) : L(title)), h('p.alt', p ? _(`${p[1]}, ${p[0]}`, `${p[2]}，${p[0]}`) : other(title)), lead ? h('p.lead', lead) : null), open), pop);
+    const small = phone(), [open, pop] = popup(root, { label: L(title), tools: small ? [] : tools(title, `tcm/${kind}/${id}`), close: !small, onfit: refit }, h('div.tcm-body', p ? pointBody(p) : merBody(m)));
+    put(panel, h('div.banner', back, h('header.p-top', h('h1', { tabindex: -1 }, p ? _(p[2], p[1]) : L(title)), h('p.alt', p ? _(`${p[1]}, ${p[0]}`, `${p[2]}，${p[0]}`) : other(title)), lead ? h('p.lead', lead) : null), small ? h('div.bar-tools', tools(title, `tcm/${kind}/${id}`)) : null, open), pop);
   } else {
     const chosen = h('div.for'); let sym = null;
     const drawFor = () => put(chosen, h('div.regions.sy', { role: 'group', 'aria-label': _('Everyday complaints', '常见不适') }, FOR.map((f) => h('button', { type: 'button', 'aria-expanded': String(sym === f), onclick: () => { sym = sym === f ? null : f; drawFor(); } }, _(f[0], f[1])))), sym ? h('div.pts.row', sym[2].map(pLink)) : null);
     drawFor(); const now = nowMer();
-    put(panel, h('div.index-home', h('header', h('h1', { tabindex: -1 }, _('Meridians and points', '经络与穴位')), tabs(''),
-      h('div.mers', { role: 'group', 'aria-label': _('Fourteen meridians', '十四经脉') }, MERIDIANS.map((x) => h('a', { href: `#/tcm/m/${x.id}` }, h('i', { style: `background:${x.c}` }), L(x.n)))),
-      h('p.now', _('This hour in the old clock: ', '当前时辰：'), h('a', { href: `#/tcm/m/${now.id}` }, L(now.n))), h('h2.small', _('Points often used for', '常见不适常用穴')), chosen)));
+    // On phones the two lists share one row; this button swaps them.
+    const swap = h('button.rowsw', { type: 'button', onclick: () => { const y = box.dataset.row !== 'for'; box.dataset.row = y ? 'for' : 'mers'; name(); refit(); } }, icon('swap'), h('span')), name = () => { swap.lastChild.textContent = box.dataset.row === 'for' ? _('Meridians', '经脉') : _('Complaints', '不适'); };
+    const box = h('div.index-home', { 'data-row': 'mers' }); name();
+    put(panel, box); put(box, h('header', h('h1', { tabindex: -1 }, _('Meridians and points', '经络与穴位')), tabs(''),
+      h('div.mers', { role: 'group', 'aria-label': _('Fourteen meridians', '十四经脉') }, MERIDIANS.map((x) => h('a', { href: `#/tcm/m/${x.id}` }, h('i', { style: `background:${x.c}` }), L(x.n)))), phone() ? h('div.rowbar', swap) : null,
+      h('p.now', _('This hour in the old clock: ', '当前时辰：'), h('a', { href: `#/tcm/m/${now.id}` }, L(now.n))), h('h2.small', _('Points often used for', '常见不适常用穴')), chosen));
   }
   refit();
   if (body) {

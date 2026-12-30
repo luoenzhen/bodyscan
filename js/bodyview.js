@@ -6,7 +6,7 @@ import { ORGANS, BONES } from './data/organs.js';
 import { structName } from './data/names.js';
 import { MOVES } from './data/moves.js';
 import { moveRow, startButton, mins } from './moves-ui.js';
-import { popup, pads, phone } from './popup.js';
+import { popup, pads, phone, showBody } from './popup.js';
 import { tcmMap } from './tcm.js';
 
 const YAW = { front: 0.16, back: Math.PI - 0.3, side: 1.25 };
@@ -55,7 +55,7 @@ export function setTheme(dark) { body?.setTheme(dark); body?.setTone(store.look 
 let layer = 'open';
 function drawModes(mode) {
   layer = mode;
-  put(stage.querySelector('.peel'), h('span.peel-t', _('Layers', '层次')), h('div', { role: 'group', 'aria-label': _('Layers', '层次') }, LAYERS.map(([id, n, c]) => h('button', { type: 'button', 'aria-pressed': String(id === mode), onclick: () => peel(id) }, h('i', { style: `background:${c}` }), L(n)))));
+  put(stage.querySelector('.peel'), h('span.peel-t', _('Layers', '层次')), h('div', { role: 'group', 'aria-label': _('Layers', '层次') }, LAYERS.map(([id, n, c]) => h('button', { type: 'button', 'aria-pressed': String(id === mode), onclick: () => peel(id) }, h('i', { style: `background:${c}` }), phone() && id === 'open' ? _('Opened', '打开看') : L(n)))));
 }
 // Peel the body to another layer without leaving the page.
 function peel(id) {
@@ -67,11 +67,17 @@ let reg = null;
 function focusRegion(r) { reg = r; if (!body) return; if (layer === 'pain') body.setBand(r.y - 0.16, r.y + 0.16); body.aim({ yaw: YAW.front, y: r.y, x: r.x || 0, fit: r.fit }); }
 function drawTools() {
   const t = (label, on, fn, pressed) => h('button', { type: 'button', onclick: fn, title: on || null, 'aria-pressed': pressed == null ? null : String(pressed) }, label);
+  if (phone()) { // one button that steps round the body, to leave room for it
+    const steps = [['front', ['Front', '正面']], ['side', ['Side', '侧面']], ['back', ['Back', '背面']]]; let i = 0;
+    const b = h('button.turn', { type: 'button', onclick: () => { i = (i + 1) % 3; turn(steps[i][0]); name(); } }, icon('turn'), h('span')), name = () => { b.lastChild.textContent = L(steps[i][1]); b.setAttribute('aria-label', _(`Turn the body. Now: ${steps[i][1][0]}`, `转动人体，当前：${steps[i][1][1]}`)); }; name();
+    return put(tools, b, h('button.turn.reset', { type: 'button', 'aria-label': _('Whole body', '全身'), onclick: () => { i = 0; name(); reg = null; body?.aim({ yaw: YAW.front }); drawRegions(); } }, icon('reset')));
+  }
   put(tools, 
     h('div.tg', t(_('Front', '正面'), null, () => turn('front')), t(_('Side', '侧面'), null, () => turn('side')), t(_('Back', '背面'), null, () => turn('back'))),
     h('div.tg.zoom', h('button', { type: 'button', 'aria-label': _('Zoom in', '放大'), onclick: () => body?.zoom(0.78) }, icon('plus')), h('button', { type: 'button', 'aria-label': _('Zoom out', '缩小'), onclick: () => body?.zoom(1.28) }, icon('minus')), h('button', { type: 'button', 'aria-label': _('Whole body', '全身'), onclick: () => { reg = null; body?.aim({ yaw: YAW.front }); drawRegions(); } }, icon('reset'))));
 }
 const turn = (v) => { if (body) { body.aim({ ...body.home, yaw: YAW[v] }); setTimeout(() => body.select(body.sel), 500); } };
+matchMedia('(max-width:860px),(max-height:500px)').addEventListener('change', () => { if (!root.hidden && stage) dispatchEvent(new Event('bs:refresh')); });
 
 let grip, gripLabel, levels = [];
 function drawRuler() {
@@ -134,7 +140,7 @@ function pick(hit, p) {
   const n = structName(hit.part.name, hit.part.side, hit.group);
   body.spot = { layer: hit.layer, group: hit.group, part: hit.part };
   const to = guideFor(hit);
-  if (to && location.hash.slice(1) !== to && !location.hash.startsWith('#/pain/')) { keepSpot = true; go(to); } else { body.apply(); openRow?.(hit.part.name); }
+  if (to && location.hash.slice(1) !== to && !location.hash.startsWith('#/pain/')) { keepSpot = true; go(to); } else { body.apply(); openRow?.(hit.part.name); showBody(); }
   setCaption(n, true, hit.all.length > 1);
 }
 let keepSpot = false, lastTop = null;
@@ -145,7 +151,7 @@ const col = (t, kind, list, src) => list.length ? h('div.col', h('h3', t), h('ul
 function drawRegions() {
   if (!index) return;
   const r = reg;
-  put(index.querySelector('.regions'), REGIONS.map((x) => h('button', { type: 'button', 'aria-expanded': String(r === x), onclick: () => { r === x ? (reg = null, body?.aim({ yaw: YAW.front })) : focusRegion(x); drawRegions(); } }, L(x.n))));
+  put(index.querySelector('.regions'), REGIONS.map((x) => h('button', { type: 'button', 'aria-expanded': String(r === x), onclick: () => { r === x ? (reg = null, body?.aim({ yaw: YAW.front })) : focusRegion(x); drawRegions(); } }, L(x.n))), ...(phone() ? [['guides', 'list', _('All guides', '全部指南')], ['quiz', 'check', _('Test yourself', '考考自己')]].map(([to, ic, t]) => h('a', { href: '#/' + to }, icon(ic), t)) : []));
   const old = panel.querySelector('.pop'); old?.remove(); panel.querySelector('.pop-open')?.remove(); root.dataset.pop = 'closed';
   if (r) {
     const [, pop] = popup(root, { label: L(r.n), tools: h('h2', L(r.n)), onfit: () => { if (root.dataset.pop === 'closed' && reg) { reg = null; body?.aim({ yaw: YAW.front }); drawRegions(); } else refit(); } }, h('div.cols', col(_('What hurts', '疼痛'), 'pain', r.p, PAIN), col(_('Muscles', '肌肉'), 'muscle', r.m, MUSCLES), col(_('Organs', '器官'), 'organ', r.o, ORGANS), col(_('Bones', '骨骼'), 'bone', r.b, BONES)));
@@ -161,8 +167,8 @@ function backTo() { return h('a.backlink', { href: '#/' }, icon('back'), _('Back
 const toolsFor = (n, id, extra) => [extra, saveButton(id), h('button.tool', { type: 'button', onclick: () => share(L(n)) }, icon('share'), _('Share', '分享'))];
 // A guide is a title on the stage plus a pop-up with the details.
 function guide(n, lead, id, extra, legend, ...kids) {
-  const small = phone(), inPop = innerWidth < 1240, [open, pop] = popup(root, { label: L(n), tools: toolsFor(n, id, extra), onfit: refit }, small ? h('p.lead', lead) : null, inPop ? legend : null, ...kids);
-  put(panel, h('div.banner', backTo(), h('header.p-top', h('h1', { tabindex: -1 }, L(n)), h('p.alt', other(n)), h('p.lead', lead)), inPop ? null : legend, open), pop); refit();
+  const small = phone(), inPop = small || innerWidth < 1240, [open, pop] = popup(root, { label: L(n), tools: small ? [] : toolsFor(n, id, extra), close: !small, onfit: refit }, small ? h('div.lead-row', h('p.lead', lead), extra) : null, inPop ? legend : null, ...kids);
+  put(panel, h('div.banner', backTo(), h('header.p-top', h('h1', { tabindex: -1 }, L(n)), h('p.alt', other(n)), h('p.lead', lead)), inPop ? null : legend, small ? h('div.bar-tools', toolsFor(n, id)) : null, open), pop); refit();
 }
 const sec = (t, ...k) => h('section', h('h2', t), ...k);
 const ul = (a, cls = '') => h('ul' + cls, a.map((x) => h('li', withNum(L(x)))));
@@ -201,7 +207,7 @@ const loadGray = () => (gray ??= Promise.all([import('./data/gray-muscles.js'), 
 const exact = (names) => '^(?:' + names.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')$';
 // Light up one structure and turn what covers it to glass.
 function light(lay, group, names, title) {
-  if (!body) return; body.spot = names ? { layer: lay, group, re: exact(names) } : null; body.apply(); setCaption(title || null, !!title);
+  if (!body) return; body.spot = names ? { layer: lay, group, re: exact(names) } : null; body.apply(); if (names) showBody(); setCaption(title || null, !!title);
 }
 const grayNote = () => h('p.fine', _('Attachments and measurements follow ', '附着点与尺寸参考'), h('a', { href: 'https://theodora.com/anatomy/index.html', target: '_blank', rel: 'noopener' }, _('Gray’s Anatomy, 1918 edition', '《格氏解剖学》1918 年版')), _(', with present-day names. Bodies differ.', '，名称采用现行术语。人与人之间有差异。'));
 function muscleAnatomy(id) {
@@ -215,7 +221,7 @@ function muscleAnatomy(id) {
     const more = rows.length > 7 ? h('button.tool', { type: 'button', onclick: () => { rows.forEach((x) => { x.hidden = false; }); more.remove(); } }, _(`Show all ${rows.length}`, `显示全部 ${rows.length} 块`)) : null;
     if (more) rows.forEach((x, i) => { x.hidden = i > 5; });
     box.append(h('div.rows', rows), ...(more ? [more] : []), grayNote());
-    openRow = (name) => { const d = rows.find((x) => x.parts.includes(name)); if (!d) return; rows.forEach((x) => { if (x !== d) { x.quiet = x.open; x.open = false; } }); d.hidden = false; if (!d.open) { d.quiet = true; d.open = true; } d.scrollIntoView({ block: 'nearest' }); };
+    openRow = (name) => { const d = rows.find((x) => x.parts.includes(name)); if (!d) return; rows.forEach((x) => { if (x !== d) { x.quiet = x.open; x.open = false; } }); d.hidden = false; if (!d.open) { d.quiet = true; d.open = true; } requestAnimationFrame(() => d.scrollIntoView({ block: phone() ? 'start' : 'nearest' })); };
     if (body?.spot?.part && body.spot.group === id) openRow(body.spot.part.name);
   });
   return box;
@@ -282,7 +288,7 @@ function quizPanel() {
     q = pool[n]; tries = 0; const lay = { muscles: 'muscle', organs: 'organ', bones: 'bone' }[set];
     body.setSpot(null); body.select(null); body.aim({ yaw: YAW.front });
     const msg = h('p.q-msg', { 'aria-live': 'polite' });
-    put(box, h('p.q-n', _(`Question ${n + 1} of ${pool.length}`, `第 ${n + 1} 题，共 ${pool.length} 题`) + _(`. Score ${score}`, `，得分 ${score}`)), h('h1.q', { tabindex: -1 }, label(q)), h('p.lead', _('Tap it on the body. Drag to turn.', '在身体上点出来，拖动可以旋转。')), msg, h('div.tools', h('button.tool', { type: 'button', onclick: () => reveal(false) }, _('Show me', '告诉我'))));
+    requestAnimationFrame(refit); put(box, h('p.q-n', _(`Question ${n + 1} of ${pool.length}`, `第 ${n + 1} 题，共 ${pool.length} 题`) + _(`. Score ${score}`, `，得分 ${score}`)), h('h1.q', { tabindex: -1 }, label(q)), h('p.lead', _('Tap it on the body. Drag to turn.', '在身体上点出来，拖动可以旋转。')), msg, h('div.tools', h('button.tool', { type: 'button', onclick: () => reveal(false) }, _('Show me', '告诉我'))));
     const reveal = (ok) => {
       quizHook = () => {}; if (ok) score++;
       body.select({ groups: [[lay, q.id]] }); const y = HEIGHT[q.id]; const back = ['traps', 'triceps', 'lats', 'lowerback', 'glutes', 'hamstrings', 'calves', 'scapula', 'kidneys'].includes(q.id); body.aim({ yaw: back ? YAW.back : YAW.front, y: Math.min(1.4, Math.max(0.4, y)), fit: 1.1 });
@@ -328,14 +334,14 @@ export async function show(parts, first) {
       const y = HEIGHT[id], tall = ['arteries', 'nerves', 'skin', 'bones', 'discs', 'femur', 'shinbones', 'humerus'].includes(id);
       const small = ['handbones', 'pelvicfloor', 'face', 'jawmuscles', 'throat', 'handmuscles', 'footmuscles', 'joints', 'eyes', 'teeth', 'tonsils', 'thyroid', 'adrenals', 'gallbladder', 'appendix', 'pancreas', 'spleen', 'bladder', 'patella', 'mandible', 'footbones', 'brain', 'skull'].includes(id);
       const armX = { biceps: 0.12, triceps: 0.12, forearms: 0.18, handbones: 0.2, handmuscles: 0.2, forearmbones: 0.18, humerus: 0.1 }[id] || 0;
-      if (!keep) body.aim({ yaw: YAW[x.view || (['scapula', 'lowerspine', 'upperspine', 'neckbones', 'discs'].includes(id) ? 'back' : 'front')], y: tall ? 0.86 : Math.max(0.2, y), x: armX, fit: tall ? 1.86 : small ? 0.62 : 0.95 });
+      if (!keep) body.aim({ yaw: YAW[x.view || (['scapula', 'lowerspine', 'upperspine', 'neckbones', 'discs'].includes(id) ? 'back' : 'front')], y: tall ? 0.86 : Math.max(0.2, y), x: armX, fit: tall ? 1.86 : small ? (phone() ? 0.5 : 0.62) : phone() ? (mode === 'organs' ? 0.6 : 0.78) : 0.95 });
     }
     return x.n;
   };
   if (kind === 'muscle') return one(MUSCLES, 'muscles', musclePanel, (m) => [['muscle', m.id]]);
   if (kind === 'organ') return one(ORGANS, 'organs', organPanel, (o) => o.on);
   if (kind === 'bone') return one(BONES, 'bones', bonePanel, (b) => [['bone', b.id]]);
-  if (kind === 'quiz') { stageMode('muscles'); quizPanel(); body?.setPads({}); return ['Quiz', '小测验']; }
+  if (kind === 'quiz') { stageMode('muscles'); quizPanel(); refit(); return ['Quiz', '小测验']; }
   const mode = id === 'skin' ? 'pain' : LAYERS.some((m) => m[0] === id) ? id : 'open';
   reg = null; drawModes(mode); listPanel();
   if (body) { body.setMode(mode); refit(); body.aim({ yaw: YAW.front }); }

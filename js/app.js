@@ -32,6 +32,7 @@ async function route(keep) {
   tab = ['guides', 'move', 'tcm', 'aid', 'me'].includes(k) ? '/' + k : k === 'about' ? '/me' : k === 'play' ? '/move' : '/';
   shell(); document.querySelector('dialog.search')?.close();
   document.body.classList.toggle('playing', k === 'play');
+  const bodyPage = !['guides', 'move', 'aid', 'me', 'about', 'play'].includes(k) && !(k === 'tcm' && TCM_PAGES[id]); document.body.classList.toggle('tcm-map', k === 'tcm' && bodyPage); document.body.dataset.scr = !bodyPage ? 'page' : k === 'quiz' ? 'quiz' : ['pain', 'muscle', 'organ', 'bone'].includes(k) || (k === 'tcm' && parts[2]) ? 'detail' : 'home';
   let title, view;
   if (k === 'guides') view = guides();
   else if (k === 'move') { view = id && MOVES[id] ? moveDetail(id) : movePage(q.get('m')); title = MOVES[id]?.n; }
@@ -41,6 +42,7 @@ async function route(keep) {
   if (view) { Body.root.hidden = true; main.querySelector('.view')?.remove(); view.classList.add('view'); main.append(view); title ||= TITLES[k]; if (q.has('m')) document.getElementById('build')?.scrollIntoView(); }
   else { main.querySelector('.view')?.remove(); Body.root.hidden = false; title = await Body.show(parts, first); }
   if (!keep && !q.has('m')) scrollTo(0, 0);
+  for (const e of main.querySelectorAll(':is(.subnav,.subtabs) [aria-current]')) e.parentElement.scrollLeft = e.offsetLeft - 40; // keep the chosen tab in view on narrow screens
   document.title = title ? `${L(title)} | Bodyscan` : 'Bodyscan';
   if (!first && !keep) main.querySelector('.view h1[tabindex], .bodyview:not([hidden]) h1[tabindex]')?.focus({ preventScroll: true });
   if (first && !k) document.title = _('Bodyscan: a guide to your body', 'Bodyscan 身体指南'); first = false;
