@@ -129,7 +129,7 @@ export class Body3D {
     setOpen(mode === 'open'); setDoll(mode === 'tcm');
     const need = { tcm: ['skin'], open: ['skin', 'organ', 'vessel', 'bone', 'nerve'], vessels: ['skin', 'vessel', 'bone', 'organ'], nerves: ['skin', 'nerve', 'bone', 'organ'], pain: ['skin', 'muscle', 'bone'], muscles: ['skin', 'muscle', 'bone'], organs: ['skin', 'organ', 'bone'], bones: ['skin', 'bone'] }[mode];
     need.forEach((n) => this.load(n).catch((e) => this.on.error?.(e)));
-    this.setBand(...(win || (mode === 'pain' ? [1.1, 1.42] : FULL)));
+    this.setBand(...(win || (mode === 'pain' ? [1.1, 1.42] : FULL)), mode === 'open' || mode === 'tcm');
     this.apply();
   }
   toggleExtra(name, on) { on ? this.extra.add(name) : this.extra.delete(name); if (on) this.load(name).catch((e) => this.on.error?.(e)); this.apply(); }

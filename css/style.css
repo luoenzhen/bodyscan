@@ -127,7 +127,7 @@ body{padding-left:var(--rail)}
 .band{position:absolute;left:0;right:0;top:0;pointer-events:none;z-index:1}
 .band i{position:absolute;left:28%;right:22%;height:1.5px;background:linear-gradient(90deg,transparent,rgba(233,243,238,.85) 25% 75%,transparent)}
 .band-a{top:0}.band-b{bottom:0}
-.ruler{position:absolute;left:calc(50% - 300px);top:0;bottom:0;width:0;z-index:2}
+.ruler{position:absolute;left:max(calc(50% - 260px),430px);top:0;bottom:0;width:0;z-index:2}
 .ruler>*{position:absolute;right:0;top:0}
 .lv{display:none!important}
 .grip{display:flex;align-items:center;gap:9px;height:44px;margin-top:-22px;padding:0 15px 0 12px;border:0;border-radius:99px;background:#ff8a6b;color:#2a0d05;font-weight:720;white-space:nowrap;cursor:ns-resize;touch-action:none}
