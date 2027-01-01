@@ -1,5 +1,5 @@
 // The body screen: 3D stage plus a panel with lists, guides and the quiz.
-import { h, put, L, _, other, icon, store, save, toast, go, share, saveButton, sources, region, withNum, sexSwitch, pickSex } from './core.js';
+import { h, put, L, _, other, icon, store, save, toast, go, share, saveButton, sources, region, withNum } from './core.js';
 import { PAIN } from './data/pain.js';
 import { MUSCLES } from './data/muscles.js';
 import { ORGANS, BONES } from './data/organs.js';
@@ -14,16 +14,16 @@ const LAYERS = [['open', ['Opened up', '打开看'], '#d9806a'], ['pain', ['Skin
 const REGIONS = [
   { id: 'head', y: 1.62, fit: 0.5, n: ['Head', '头部'], s: ['Head', '头'], p: ['head', 'jaw'], m: ['face', 'jawmuscles'], o: ['brain', 'eyes', 'teeth', 'tonsils'], b: ['skull', 'mandible'] },
   { id: 'neck', y: 1.45, fit: 0.5, n: ['Neck and throat', '颈部与喉咙'], s: ['Neck', '颈'], p: ['neck', 'throat'], m: ['neck', 'traps', 'throat'], o: ['thyroid', 'oesophagus', 'lymph'], b: ['neckbones'] },
-  { id: 'chest', y: 1.28, fit: 0.75, n: ['Chest and shoulders', '胸部与肩膀'], s: ['Chest', '胸肩'], p: ['chest', 'shoulder', 'upperback'], m: ['chest', 'shoulders', 'rotator', 'midback', 'lats', 'ribmuscles'], o: ['heart', 'lungs', 'diaphragm', 'breasts'], b: ['clavicle', 'ribs', 'sternum', 'scapula', 'upperspine'] },
+  { id: 'chest', y: 1.28, fit: 0.75, n: ['Chest and shoulders', '胸部与肩膀'], s: ['Chest', '胸肩'], p: ['chest', 'shoulder', 'upperback'], m: ['chest', 'shoulders', 'rotator', 'midback', 'lats', 'ribmuscles'], o: ['heart', 'lungs', 'diaphragm'], b: ['clavicle', 'ribs', 'sternum', 'scapula', 'upperspine'] },
   { id: 'belly', y: 1.06, fit: 0.65, n: ['Belly and back', '腹部与腰背'], s: ['Belly', '腹腰'], p: ['belly', 'lowerback', 'flank'], m: ['abs', 'obliques', 'lowerback'], o: ['stomach', 'liver', 'gallbladder', 'pancreas', 'spleen', 'kidneys', 'adrenals', 'smallbowel', 'largebowel', 'appendix'], b: ['lowerspine', 'discs'] },
   { id: 'arm', y: 1.0, x: 0.2, fit: 0.75, n: ['Arms and hands', '手臂与手'], s: ['Arms', '手臂'], p: ['elbow', 'wrist'], m: ['biceps', 'triceps', 'forearms', 'handmuscles'], o: ['arteries', 'nerves'], b: ['humerus', 'forearmbones', 'handbones'] },
-  { id: 'hip', y: 0.88, fit: 0.6, n: ['Hips and pelvis', '髋部与骨盆'], s: ['Hips', '髋'], p: ['hip', 'groin'], m: ['glutes', 'hipflexors', 'pelvicfloor'], o: ['bladder', 'uterus', 'prostate', 'testes'], b: ['pelvis'] },
+  { id: 'hip', y: 0.88, fit: 0.6, n: ['Hips and pelvis', '髋部与骨盆'], s: ['Hips', '髋'], p: ['hip', 'groin'], m: ['glutes', 'hipflexors', 'pelvicfloor'], o: ['bladder', 'prostate', 'testes'], b: ['pelvis'] },
   { id: 'thigh', y: 0.6, fit: 0.75, n: ['Thighs and knees', '大腿与膝盖'], s: ['Thighs', '大腿'], p: ['thigh', 'knee'], m: ['quads', 'hamstrings', 'adductors', 'itband'], o: [], b: ['femur', 'patella', 'joints'] },
   { id: 'foot', y: 0.22, fit: 0.62, n: ['Lower legs and feet', '小腿与脚'], s: ['Feet', '小腿'], p: ['calf', 'foot'], m: ['calves', 'shins', 'footmuscles'], o: [], b: ['shinbones', 'footbones'] },
 ];
 // Rough height of each entry, for matching the list to the scan bar.
 const HEIGHT = { neck: 1.46, traps: 1.36, shoulders: 1.35, rotator: 1.34, chest: 1.28, biceps: 1.2, triceps: 1.2, forearms: 1.0, abs: 1.06, obliques: 1.06, lats: 1.18, midback: 1.32, lowerback: 1.05, glutes: 0.9, hipflexors: 0.97, quads: 0.64, hamstrings: 0.62, adductors: 0.7, calves: 0.28, shins: 0.26, pelvicfloor: 0.82, face: 1.59, jawmuscles: 1.57, throat: 1.49, ribmuscles: 1.25, handmuscles: 0.79, itband: 0.68, footmuscles: 0.05,
-  brain: 1.63, eyes: 1.59, teeth: 1.53, tonsils: 1.53, thyroid: 1.43, heart: 1.27, arteries: 1.2, lungs: 1.29, diaphragm: 1.2, oesophagus: 1.32, stomach: 1.15, liver: 1.17, gallbladder: 1.13, pancreas: 1.12, spleen: 1.16, kidneys: 1.1, adrenals: 1.16, smallbowel: 1.0, largebowel: 1.02, appendix: 0.93, bladder: 0.87, uterus: 0.87, prostate: 0.83, testes: 0.78, breasts: 1.24, nerves: 1.1, lymph: 1.2, skin: 1.0, bones: 0.9,
+  brain: 1.63, eyes: 1.59, teeth: 1.53, tonsils: 1.53, thyroid: 1.43, heart: 1.27, arteries: 1.2, lungs: 1.29, diaphragm: 1.2, oesophagus: 1.32, stomach: 1.15, liver: 1.17, gallbladder: 1.13, pancreas: 1.12, spleen: 1.16, kidneys: 1.1, adrenals: 1.16, smallbowel: 1.0, largebowel: 1.02, appendix: 0.93, bladder: 0.87, prostate: 0.83, testes: 0.78, nerves: 1.1, lymph: 1.2, skin: 1.0, bones: 0.9,
   skull: 1.63, mandible: 1.53, neckbones: 1.47, upperspine: 1.3, lowerspine: 1.02, discs: 1.1, clavicle: 1.41, scapula: 1.34, ribs: 1.25, sternum: 1.28, humerus: 1.25, forearmbones: 0.98, handbones: 0.79, pelvis: 0.91, femur: 0.65, patella: 0.44, shinbones: 0.25, footbones: 0.04, joints: 0.42 };
 
 const refit = () => { if (!body) return; body.setPads(pads(root)); if (body.home) body.aim({ ...body.home }); };
@@ -45,7 +45,7 @@ async function boot() {
     mod = await import('./body3d.js');
     body = new mod.Body3D(canvas, { frame, pick, hover, scan, layer: (n) => { if (n === 'skin' || n === 'organ' || n === 'bone') stage.classList.add('ready'); }, error: (e) => { console.error(e); if (!stage.classList.contains('ready')) fail(_('The 3D model did not load. Check your connection and reload. The lists still work.', '3D 模型没有加载成功，请检查网络后刷新。列表仍可使用。')); } });
     window.__body = body;
-    body.setSex(store.sex); body.setTheme(document.documentElement.dataset.mode === 'dark'); body.setTone(store.look ?? 4);
+    body.setTheme(document.documentElement.dataset.mode === 'dark'); body.setTone(store.look ?? 4);
   } catch (e) { console.error(e); fail(_('This browser cannot show 3D. The lists and guides still work.', '此浏览器无法显示 3D，列表和指南仍可使用。')); }
 }
 function fail(t) { failed = true; stage.classList.add('failed'); stage.querySelector('.stage-load').textContent = t; }
@@ -70,9 +70,9 @@ function drawTools() {
   if (phone()) { // one button that steps round the body, to leave room for it
     const steps = [['front', ['Front', '正面']], ['side', ['Side', '侧面']], ['back', ['Back', '背面']]]; let i = 0;
     const b = h('button.turn', { type: 'button', onclick: () => { i = (i + 1) % 3; turn(steps[i][0]); name(); } }, icon('turn'), h('span')), name = () => { b.lastChild.textContent = L(steps[i][1]); b.setAttribute('aria-label', _(`Turn the body. Now: ${steps[i][1][0]}`, `转动人体，当前：${steps[i][1][1]}`)); }; name();
-    return put(tools, b, h('button.turn.reset', { type: 'button', 'aria-label': _('Whole body', '全身'), onclick: () => { i = 0; name(); reg = null; body?.aim({ yaw: YAW.front }); drawRegions(); } }, icon('reset')), sexSwitch('.tg'));
+    return put(tools, b, h('button.turn.reset', { type: 'button', 'aria-label': _('Whole body', '全身'), onclick: () => { i = 0; name(); reg = null; body?.aim({ yaw: YAW.front }); drawRegions(); } }, icon('reset')));
   }
-  put(tools, sexSwitch('.tg'),
+  put(tools, 
     h('div.tg', t(_('Front', '正面'), null, () => turn('front')), t(_('Side', '侧面'), null, () => turn('side')), t(_('Back', '背面'), null, () => turn('back'))),
     h('div.tg.zoom', h('button', { type: 'button', 'aria-label': _('Zoom in', '放大'), onclick: () => body?.zoom(0.78) }, icon('plus')), h('button', { type: 'button', 'aria-label': _('Zoom out', '缩小'), onclick: () => body?.zoom(1.28) }, icon('minus')), h('button', { type: 'button', 'aria-label': _('Whole body', '全身'), onclick: () => { reg = null; body?.aim({ yaw: YAW.front }); drawRegions(); } }, icon('reset'))));
 }
@@ -144,12 +144,6 @@ function pick(hit, p) {
   setCaption(n, true, hit.all.length > 1);
 }
 let keepSpot = false, lastTop = null;
-const mine = (id) => { const o = ORGANS.find((x) => x.id === id); return !o?.sex || o.sex === store.sex; };
-addEventListener('bs:sex', () => {
-  if (!body) return; body.setSex(store.sex); lastTop = null; hook?.sex?.();
-  if (root.hidden) return; const o = ORGANS.find((x) => `#/organ/${x.id}` === location.hash);
-  if (o?.sex && o.sex !== store.sex) go('/body/organs'); else if (reg && !root.classList.contains('detail')) drawRegions();
-});
 
 // ---------- region index ----------
 let index;
@@ -160,7 +154,7 @@ function drawRegions() {
   put(index.querySelector('.regions'), REGIONS.map((x) => h('button', { type: 'button', 'aria-expanded': String(r === x), 'aria-label': L(x.n), onclick: () => { r === x ? (reg = null, body?.aim({ yaw: YAW.front })) : focusRegion(x); drawRegions(); } }, L(phone() ? x.s : x.n))));
   const old = panel.querySelector('.pop'); old?.remove(); panel.querySelector('.pop-open')?.remove(); root.dataset.pop = 'closed';
   if (r) {
-    const [, pop] = popup(root, { label: L(r.n), tools: h('h2', L(r.n)), onfit: () => { if (root.dataset.pop === 'closed' && reg) { reg = null; body?.aim({ yaw: YAW.front }); drawRegions(); } else refit(); } }, h('div.cols', col(_('What hurts', '疼痛'), 'pain', r.p, PAIN), col(_('Muscles', '肌肉'), 'muscle', r.m, MUSCLES), col(_('Organs', '器官'), 'organ', r.o.filter(mine), ORGANS), col(_('Bones', '骨骼'), 'bone', r.b, BONES)));
+    const [, pop] = popup(root, { label: L(r.n), tools: h('h2', L(r.n)), onfit: () => { if (root.dataset.pop === 'closed' && reg) { reg = null; body?.aim({ yaw: YAW.front }); drawRegions(); } else refit(); } }, h('div.cols', col(_('What hurts', '疼痛'), 'pain', r.p, PAIN), col(_('Muscles', '肌肉'), 'muscle', r.m, MUSCLES), col(_('Organs', '器官'), 'organ', r.o, ORGANS), col(_('Bones', '骨骼'), 'bone', r.b, BONES)));
     panel.append(pop);
   }
   refit();
@@ -289,7 +283,7 @@ function quizPanel() {
       h('button.btn', { type: 'button', disabled: !!failed, onclick: begin }, icon('play'), _('Start', '开始')), h('p', h('a.backlink', { href: '#/' }, icon('back'), _('Back to the body', '返回身体'))));
   }
   function begin() {
-    const src = { muscles: MUSCLES.filter((x) => !['pelvicfloor', 'rotator', 'midback', 'hipflexors', 'throat', 'ribmuscles'].includes(x.id)), organs: ORGANS.filter((x) => mine(x.id) && !['breasts', 'prostate', 'testes', 'bones', 'skin', 'arteries', 'nerves', 'lymph', 'diaphragm', 'adrenals', 'oesophagus', 'tonsils', 'pancreas'].includes(x.id)), bones: BONES.filter((x) => !['joints', 'discs'].includes(x.id)) }[set];
+    const src = { muscles: MUSCLES.filter((x) => !['pelvicfloor', 'rotator', 'midback', 'hipflexors', 'throat', 'ribmuscles'].includes(x.id)), organs: ORGANS.filter((x) => !['prostate', 'testes', 'bones', 'skin', 'arteries', 'nerves', 'lymph', 'diaphragm', 'adrenals', 'oesophagus', 'tonsils', 'pancreas'].includes(x.id)), bones: BONES.filter((x) => !['joints', 'discs'].includes(x.id)) }[set];
     pool = [...src].sort(() => Math.random() - 0.5).slice(0, 10); n = 0; score = 0; ask();
   }
   function ask() {
@@ -335,13 +329,12 @@ export async function show(parts, first) {
   }
   const one = (list, mode, draw, groups) => {
     const x = list.find((y) => y.id === id); if (!x) { go(`/body/${mode}`); return null; }
-    if (x.sex && x.sex !== store.sex) pickSex(x.sex); // a page about the womb opens on the female body
     drawModes(mode); draw(x);
     if (body) {
       if (body.mode !== mode) body.setMode(mode); else body.setBand(-0.1, 1.85);
       if (keep) body.spot = keep && body.spot; body.select({ groups: groups(x) });
       const y = HEIGHT[id], tall = ['arteries', 'nerves', 'skin', 'bones', 'discs', 'femur', 'shinbones', 'humerus'].includes(id);
-      const small = ['handbones', 'pelvicfloor', 'face', 'jawmuscles', 'throat', 'handmuscles', 'footmuscles', 'joints', 'eyes', 'teeth', 'tonsils', 'thyroid', 'adrenals', 'gallbladder', 'appendix', 'pancreas', 'spleen', 'bladder', 'uterus', 'prostate', 'testes', 'patella', 'mandible', 'footbones', 'brain', 'skull'].includes(id);
+      const small = ['handbones', 'pelvicfloor', 'face', 'jawmuscles', 'throat', 'handmuscles', 'footmuscles', 'joints', 'eyes', 'teeth', 'tonsils', 'thyroid', 'adrenals', 'gallbladder', 'appendix', 'pancreas', 'spleen', 'bladder', 'prostate', 'testes', 'patella', 'mandible', 'footbones', 'brain', 'skull'].includes(id);
       const armX = { biceps: 0.12, triceps: 0.12, forearms: 0.18, handbones: 0.2, handmuscles: 0.2, forearmbones: 0.18, humerus: 0.1 }[id] || 0;
       if (!keep) body.aim({ yaw: YAW[x.view || (['scapula', 'lowerspine', 'upperspine', 'neckbones', 'discs'].includes(id) ? 'back' : 'front')], y: tall ? 0.86 : Math.max(0.2, y), x: armX, fit: tall ? 1.86 : small ? (phone() ? 0.5 : 0.62) : phone() ? (mode === 'organs' ? 0.6 : 0.78) : 0.95 });
     }

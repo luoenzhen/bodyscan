@@ -644,9 +644,3 @@ h2.small{font-size:1rem;color:var(--sk2)}
   body.tcm-map[data-scr=home] .searchbtn{display:none}.index-home .subtabs{right:52px}.pop-jump{padding:0 3px}
   .banner h1{white-space:normal;font-size:.98rem;line-height:1.08}}
 @media (max-height:500px) and (max-width:760px) and (orientation:landscape){.banner h1{font-size:1rem}.index-home[data-row=mers] .mers{grid-template-columns:repeat(4,auto)}}
-/* male or female body */
-.sexes button{display:flex;align-items:center;gap:6px}.sexes .ico{width:19px;height:19px}.sexes button[aria-pressed=true]{background:var(--son);color:var(--son-ink)}
-.trainer>.sexes{position:absolute;bottom:10px;left:10px;z-index:2;background:rgba(8,22,38,.62)}.trainer>.sexes button{color:#dfeaf5;min-height:40px}.trainer>.sexes button[aria-pressed=true]{background:#e9f2ee;color:#0c2340}.trainer:not(.live)>.sexes{visibility:hidden}
-@media (max-width:860px),(max-height:500px){.sexes button{min-width:44px;min-height:44px;padding:0;justify-content:center}.sexes button span{display:none}.sexes .ico{width:22px;height:22px}}
-@media (min-width:861px) and (min-height:501px){.stage-tools>.sexes{position:absolute;right:0;bottom:calc(100% + 8px)}}
-@media (min-width:861px) and (min-height:501px){.detail .stage-tools>.sexes{position:static}}

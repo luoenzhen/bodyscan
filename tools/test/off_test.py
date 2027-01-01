@@ -1,6 +1,0 @@
-# her body offline, after being chosen once
-from playwright.sync_api import sync_playwright; from shoot import serve,ARGS; base=serve()
-with sync_playwright() as p:
-    b=p.chromium.launch(args=ARGS); c=b.new_context(viewport=dict(width=1000,height=700)); g=c.new_page(); g.goto(base); g.evaluate("navigator.serviceWorker.ready.then(()=>1)"); g.wait_for_timeout(6000); g.reload(); g.wait_for_function("window.__body&&__body.layers.skin",timeout=60000)
-    n=lambda:g.evaluate("(async()=>{let n=0;for(const k of await caches.keys())for(const r of await (await caches.open(k)).keys())n+=/models\\/f\\/|-f\\.webp/.test(r.url);return n})()"); print('stored before',n()); g.evaluate("document.querySelector('.sexes button[data-sex=f]').click()"); g.wait_for_function("__body.layers.skin&&__body.layers.organ&&__body.layers.nerve",timeout=60000); g.evaluate("location.hash='#/body/muscles'"); g.wait_for_function("__body.layers.muscle",timeout=60000); g.wait_for_timeout(1500); print('stored after',n())
-    c.set_offline(True); g.reload(); g.wait_for_function("window.__body&&__body.layers.skin&&__body.layers.muscle",timeout=60000); print('offline female works',g.evaluate("JSON.parse(localStorage.getItem('bodyscan.v1')).sex")); b.close()

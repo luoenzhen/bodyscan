@@ -3,7 +3,7 @@ import * as T from '../vendor/three-lite.js';
 import { store } from './core.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
 import { decodeGroup, openModel } from './body3d.js';
-import { tissue, loadSkin, setSex, studio, setTone, BLUE } from './tissue.js';
+import { tissue, loadSkin, studio, setTone, BLUE } from './tissue.js';
 import { Rig, posesOf, mix, U } from './pose.js';
 
 const TRUNK = ['abs', 'obliques', 'lowerback', 'neck', 'traps', 'midback', 'lats', 'chest', 'pelvicfloor'];
@@ -39,7 +39,6 @@ class Trainer {
     this.ready = this.#load();
   }
   async #load() {
-    this.sex = store.sex; setSex(this.sex);
     const [skin, rigF] = await Promise.all([openModel('skin'), openModel('rig'), loadSkin(4)]);
     const H = rigF.head, rig = this.rig = new Rig(H), parts = H.len.map((l) => { const o = this._o || 0; this._o = o + l + ((4 - (l % 4)) % 4); const out = new Uint8Array(H.n * 4); MeshoptDecoder.decodeGltfBuffer(out, H.n, 4, new Uint8Array(rigF.buf, rigF.base + o, l), 'ATTRIBUTES'); return out; });
     this.region = parts[2];
@@ -169,5 +168,5 @@ class Trainer {
   #pace(ms) { if (ms > 260 || !ms) return; this.slow = (this.slow || 0) * 0.96 + (ms > 40 ? 1 : 0) * 0.04; this.seen = (this.seen || 0) + 1; if (this.seen > 60 && this.slow > 0.6) { this.seen = 0; this.slow = 0; if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.5); this.r.setPixelRatio(this.dpr); this.w = 0; this.#size(); } else if (this.key.shadow.mapSize.x > 1024) { this.key.shadow.mapSize.set(1024, 1024); this.key.shadow.map?.dispose(); this.key.shadow.map = null; } } }
 }
 let one;
-export const trainer = () => { if (one && one.sex !== store.sex) { one.dead = true; one.canvas.remove(); one.r.dispose(); one.r.forceContextLoss(); one = null; } return (one ??= new Trainer()); };
+export const trainer = () => (one ??= new Trainer());
 export const canTrain = (() => { let ok; return () => { if (ok === undefined) { try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch { ok = false; } } return ok; }; })();

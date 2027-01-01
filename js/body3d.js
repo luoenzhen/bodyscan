@@ -1,7 +1,7 @@
 // The 3D body: layered anatomy, a movable scan window, picking and camera.
 import * as T from '../vendor/three-lite.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
-import { tissue, colorOf, loadSkin, sex, setSex, studio, setBandUniform, setTone, setOpen, isOpen, setDoll, setClock, setPx, glass, BLUE, setLight } from './tissue.js';
+import { tissue, colorOf, loadSkin, studio, setBandUniform, setTone, setOpen, isOpen, setDoll, setClock, setPx, glass, BLUE, setLight } from './tissue.js';
 
 const HOT = new T.Color('#e0301c');
 const MUTE = { light: new T.Color('#8d8781'), dark: new T.Color('#6d6862') };
@@ -34,8 +34,6 @@ export function decodeGroup(name, g, d, head, buf, base) {
     if (g === 'teeth' && p.name === 'Gingiva') own = new T.Color('#c0625c');
     if (g === 'heart' && /artery|vein|sinus|trunk/.test(p.name)) own = new T.Color(/artery/.test(p.name) ? '#c23a2c' : /trunk/.test(p.name) ? '#7b5a78' : '#4a6590');
     if (g === 'lungs' && /cartilage|Trachea|bronchus|Epiglottis/.test(p.name)) own = new T.Color('#d8c3b0');
-    if (g === 'breasts' && /ducts/.test(p.name)) own = new T.Color('#f4e6d4');
-    if (g === 'uterus' && /Ovary/.test(p.name)) own = new T.Color('#e6cdb4'); if (g === 'uterus' && /tube/.test(p.name)) own = new T.Color('#d98a80'); if (g === 'uterus' && /Vagina/.test(p.name)) own = new T.Color('#cf7f80');
     if (g === 'prostate' && /gland|duct/i.test(p.name)) own = new T.Color(/Seminal/.test(p.name) ? '#d2a07c' : '#dcc0a6');
     if (g === 'joints' || g === 'discs') own = new T.Color(/ligament/.test(p.name) ? '#d9cfb8' : '#c3d0cd');
     c.copy(own).multiplyScalar(v); const rgb = [c.r, c.g, c.b].map((x) => clamp(x, 0, 1) * 255);
@@ -80,7 +78,7 @@ function decodeTree(name, g, d, head, buf, base, lite) {
   geo.setIndex(new T.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); return { geo, parts };
 }
 export const openModel = async (name) => {
-  const at = `models/${sex === 'f' ? 'f/' : ''}${name}.bin`, res = await fetch(new URL('../' + at, import.meta.url)); if (!res.ok) throw new Error(`${at} ${res.status}`);
+  const res = await fetch(new URL(`../models/${name}.bin`, import.meta.url)); if (!res.ok) throw new Error(`models/${name}.bin ${res.status}`);
   const buf = await res.arrayBuffer(); await MeshoptDecoder.ready; const hl = new DataView(buf).getUint32(0, true);
   return { buf, base: 4 + hl, head: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))) };
 };
@@ -122,20 +120,8 @@ export class Body3D {
     canvas.addEventListener('webglcontextrestored', () => this.poke());
   }
 
-  // ---------- the two bodies ----------
-  setSex(v) {
-    if (v === sex && this.sexed) return; this.sexed = true; const old = sex; setSex(v); if (!Object.keys(this.loading).length) return;
-    this.#clearHot(); this.spot = null; for (const l of Object.values(this.layers)) this.scene.remove(l.group); for (const g of Object.values(this.shell || {})) this.scene.remove(g);
-    (this.kept ??= {})[old] = { layers: this.layers, loading: this.loading, shell: this.shell };
-    if (this.lite) { for (const l of Object.values(this.layers)) for (const m of Object.values(l.parts)) { m.geometry.dispose(); m.material.dispose(); } this.kept = {}; } // phones keep one body in memory
-    const k = this.kept[sex]; this.layers = k?.layers || {}; this.loading = k?.loading || {}; this.shell = k?.shell;
-    for (const l of Object.values(this.layers)) this.scene.add(l.group); for (const g of Object.values(this.shell || {})) this.scene.add(g);
-    if (k) loadSkin(8).then(() => this.poke());
-    const s = this.sel, band = [...this.bandTo]; this.setMode(this.mode); this.setBand(...band, true); if (s) this.select(s);
-  }
   // ---------- loading ----------
   load(name) {
-    const who = sex, into = this.loading;
     return (this.loading[name] ??= (async () => {
       if (name === 'skin') await loadSkin(Math.min(8, this.r.capabilities.getMaxAnisotropy()));
       const { buf, base, head } = await openModel(name);
@@ -148,7 +134,6 @@ export class Body3D {
         layer.group.add(mesh); layer.parts[g] = mesh;
         if (layer.group.children.length % 8 === 0) await new Promise((r) => setTimeout(r));
       }
-      if (who !== sex || into !== this.loading) { delete into[name]; for (const m of Object.values(layer.parts)) { m.geometry.dispose(); m.material.dispose(); } return layer; } // switched while this was loading
       if (name === 'skin' || name === 'bone') { this.shell ??= {}; const G = this.shell[name] = new T.Group(); for (const [g, m] of Object.entries(layer.parts)) { if (['eyeball', 'joints', 'skull', 'mandible', 'discs'].includes(g)) continue; const o = new T.Mesh(m.geometry, name === 'skin' ? glass('#5fa8ff', 0.60, 3.2) : glass('#a9c4d8', 0.13, 1.6)); o.renderOrder = name === 'skin' ? 6 : 5; o.raycast = () => {}; o.userData.g = g; G.add(o); } G.visible = false; this.scene.add(G); }
       this.layers[name] = layer; this.scene.add(layer.group);
       this.apply(); this.on.layer?.(name);
@@ -231,10 +216,9 @@ export class Body3D {
           else this.#look(mesh, { op: 0.35 });
           continue;
         }
-        if (mode === 'open' && ((name === 'bone' && ['ribs', 'sternum', 'clavicle', 'skull', 'mandible'].includes(g)) || (name === 'organ' && ['lymph', 'diaphragm', 'teeth', 'eyes', 'brain', 'breasts', 'testes'].includes(g)))) { this.#look(mesh, { show: false }); continue; }
+        if (mode === 'open' && ((name === 'bone' && ['ribs', 'sternum', 'clavicle', 'skull', 'mandible', 'handbones', 'footbones'].includes(g)) || (name === 'organ' && ['lymph', 'diaphragm', 'teeth', 'eyes', 'brain', 'prostate', 'testes'].includes(g)))) { this.#look(mesh, { show: false }); continue; }
         if ((mode === 'vessels' || mode === 'nerves') && name === 'organ') { const k = mode === 'vessels' ? ['heart', 'kidneys', 'liver'] : ['brain']; this.#look(mesh, { show: k.includes(g), op: g === 'liver' ? 0.3 : 1 }); continue; }
         if (name === 'organ' && g === 'lymph') this.#look(mesh, { show: false });
-        else if (name === 'organ' && g === 'breasts') this.#look(mesh, { op: 0.28 }); // clear enough to see the heart and lungs behind
         else if (mode === 'organs' && name === 'bone') this.#look(mesh, { op: [...CAGE, 'skull', 'mandible', 'pelvis'].includes(g) ? 0.2 : 1 });
         else if (this.extra.size && !this.extra.has(name) && name === 'muscle') this.#look(mesh, { op: 0.16, mix: 0.4, to: mute });
         else if (this.extra.size && !this.extra.has(name) && name === 'bone') this.#look(mesh, { op: 0.45 });

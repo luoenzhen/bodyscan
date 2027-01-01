@@ -9,7 +9,7 @@ const guessRegion = () => { let tz = ''; try { tz = Intl.DateTimeFormat().resolv
 export const store = { theme: 'dark', units: 'metric', voice: true, saved: [], log: [], card: {}, sessions: [], best: {}, ...read() };
 const asked = url.searchParams.get('lang');
 store.lang = asked === 'zh' || asked === 'en' ? asked : store.lang || guessLang();
-store.region ||= guessRegion(); if (store.sex !== 'f') store.sex = 'm';
+store.region ||= guessRegion(); delete store.sex;
 if (store.theme === 'auto' && !store.t2) store.theme = 'dark'; store.t2 = 1; // the first versions stored "auto" without being asked
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); return true; } catch { return false; } }
 
@@ -35,7 +35,6 @@ export function h(tag, props, ...kids) {
 }
 export const put = (e, ...k) => e.replaceChildren(...k.flat(9).filter((x) => x != null && x !== false && x !== ''));
 const ICON = {
-  male: 'M10 9.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11ZM14 11l6-6M15 4.500h5.500V10', female: 'M12 3a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11ZM12 14v7.500M8.500 18h7',
   turnl: 'M4 9l-1 5 5-1M3.500 13.500A8.500 5 0 1 0 12 7', turnr: 'M20 9l1 5-5-1M20.500 13.500A8.500 5 0 1 1 12 7', tcm: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 3a4.500 4.500 0 0 1 0 9 4.500 4.500 0 0 0 0 9M12 7.500h.01M12 16.500h.01',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM15.5 15.5 20 20', sun: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19',
   moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z', save: 'M6 4h12v16l-6-4.5L6 20Z', share: 'M12 15V4M8 7.5 12 3.5l4 4M5 12v8h14v-8', play: 'M7 4.5v15l12-7.5Z', pause: 'M8 5v14M16 5v14', next: 'M6 5l9 7-9 7ZM18 5v14', prev: 'M18 5l-9 7 9 7ZM6 5v14',
@@ -63,10 +62,5 @@ export function saveButton(id) {
   b.addEventListener('click', () => { toggleSave(id); draw(); }); draw(); return b;
 }
 export function download(name, text, type = 'text/plain') { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
-// Male or female body: one choice for the whole site.
-export const SEXES = [['m', ['Male', '男']], ['f', ['Female', '女']]];
-export function pickSex(v) { if (store.sex === v) return; store.sex = v; save(); dispatchEvent(new Event('bs:sex')); }
-export const sexSwitch = (cls = '') => h('div.sexes' + cls, { role: 'group', 'aria-label': _('Body', '身体') }, SEXES.map(([v, n]) => h('button', { type: 'button', 'data-sex': v, 'aria-label': L(n), title: L(n), 'aria-pressed': String(store.sex === v), onclick: () => pickSex(v) }, icon(v === 'f' ? 'female' : 'male'), h('span', L(n)))));
-addEventListener('bs:sex', () => document.querySelectorAll('.sexes button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sex === store.sex))));
 export const sources = (src) => src?.length ? h('section.src', h('h2', _('Checked against', '参考来源')), h('ul', src.map(([t, u]) => h('li', h('a', { href: u, target: '_blank', rel: 'noopener' }, t))))) : null;
 export const go = (r) => { location.hash = '#' + r; };
