@@ -1,0 +1,30 @@
+# The male/female switch: every page kind, phone and desktop, both languages.
+import sys; from playwright.sync_api import sync_playwright; from shoot import serve,ARGS
+base=serve(); R=[]; ok=lambda n,c,x='':(R.append(bool(c)),print(('PASS ' if c else 'FAIL ')+n,'' if c else x,flush=True))
+with sync_playwright() as p:
+    b=p.chromium.launch(args=ARGS)
+    for w,h,loc in((1300,860,'en-AU'),(390,780,'zh-CN')):
+        ph=w<861; T=f'{w} '; c=b.new_context(viewport=dict(width=w,height=h),locale=loc,has_touch=ph,is_mobile=ph,service_workers='block'); g=c.new_page(); er=[]; bad=[]; g.on('pageerror',lambda e:er.append(str(e))); g.on('console',lambda m:m.type=='error' and er.append(m.text)); g.on('response',lambda r:r.status>=400 and bad.append(r.url)); reqs=[]; g.on('request',lambda r:reqs.append(r.url))
+        g.goto(base); g.wait_for_function("window.__body&&__body.layers.skin&&__body.layers.organ",timeout=90000); g.evaluate("__body.r.render=()=>{}")
+        sig=lambda l='skin':g.evaluate("l=>{const m=Object.values(__body.layers[l]?.parts||{})[0];if(!m)return null;const a=m.geometry.getAttribute('position').array;return [a.length,a[300],a[301],a[3001]].map(x=>+x.toFixed(5)).join()}",l)
+        press=lambda v:g.evaluate("v=>[...document.querySelectorAll(`.sexes button[data-sex=${v}]`)].find(b=>b.offsetParent).click()",v)
+        def wait(l='skin'): g.wait_for_function("l=>__body.layers[l]",arg=l,timeout=60000); g.wait_for_timeout(400)
+        ok(T+'starts male',g.evaluate("document.querySelector('.sexes button[data-sex=m]').getAttribute('aria-pressed')")=='true'); ok(T+'no female files fetched before asked',not any('/f/' in q or '-f.webp' in q for q in reqs)); m=sig(); press('f'); wait(); f=sig(); ok(T+'skin changes',m and f and m!=f,(m,f)); ok(T+'pressed state',g.evaluate("document.querySelector('.sexes button[data-sex=f]').getAttribute('aria-pressed')")=='true')
+        box=g.evaluate("(()=>{const e=[...document.querySelectorAll('.sexes button')].filter(b=>b.offsetParent).map(b=>b.getBoundingClientRect());return e.map(r=>[r.width,r.height,r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight])})()"); ok(T+'buttons big enough and on screen',len(box)==2 and all(x[0]>=40 and x[1]>=40 and x[2] for x in box),box)
+        for r,l in(('body/muscles','muscle'),('body/organs','organ'),('body/vessels','vessel'),('body/nerves','nerve'),('body/bones','bone')):
+            g.evaluate("r=>location.hash='#/'+r",r); wait(l); a=sig(l); press('m'); wait(l); d=sig(l); ok(T+r+' differs by sex',a and d and a!=d,(a,d)); ok(T+r+' layer visible',g.evaluate("l=>__body.layers[l].group.visible",l)); press('f'); wait(l); ok(T+r+' comes back the same',sig(l)==a)
+        parts=g.evaluate("Object.keys(__body.layers.organ.parts)"); ok(T+'female organs','uterus' in parts and 'breasts' in parts and 'prostate' not in parts and 'testes' not in parts)
+        press('m'); wait('organ'); parts=g.evaluate("Object.keys(__body.layers.organ.parts)"); ok(T+'male organs','uterus' not in parts and 'breasts' not in parts and 'prostate' in parts and 'testes' in parts)
+        for o,s in(('uterus','f'),('prostate','m'),('breasts','f'),('testes','m')):
+            g.evaluate("o=>location.hash='#/organ/'+o",o); wait('organ'); g.wait_for_timeout(500); ok(T+o+' opens on the right body',g.evaluate("JSON.parse(localStorage.getItem('bodyscan.v1')).sex")==s and g.evaluate("o=>!!__body.layers.organ.parts[o]",o)); ok(T+o+' has anatomy and sources',g.evaluate("document.querySelectorAll('.anat dd').length")>=3 and g.evaluate("document.querySelectorAll('.src a').length")>=1,g.evaluate("[document.querySelectorAll('.anat dd').length,document.querySelectorAll('.src a').length]"))
+        g.evaluate("location.hash='#/organ/uterus'"); wait('organ'); g.wait_for_timeout(600)
+        if g.evaluate("[...document.querySelectorAll('.sexes button[data-sex=m]')].some(b=>b.offsetParent)"): press('m'); g.wait_for_timeout(700); ok(T+'leaving the womb page when switching to male',g.evaluate("location.hash")=='#/body/organs',g.evaluate("location.hash"))
+        g.evaluate("location.hash='#/tcm/p/ST36'"); g.wait_for_timeout(2500); tm=g.evaluate("JSON.stringify([__body.to.x,__body.to.y].map(x=>+x.toFixed(4)))"); g.evaluate("location.hash='#/tcm'"); g.wait_for_timeout(1200); press('f') if g.evaluate("JSON.parse(localStorage.getItem('bodyscan.v1')).sex")=='m' else 0; wait(); g.wait_for_timeout(1500); g.evaluate("location.hash='#/tcm/p/ST36'"); g.wait_for_timeout(1500); tf=g.evaluate("JSON.stringify([__body.to.x,__body.to.y].map(x=>+x.toFixed(4)))"); ok(T+'acupoint moves with the body',tm!=tf,(tm,tf))
+        g.evaluate("location.hash='#/'"); g.wait_for_timeout(700); g.evaluate("[...document.querySelectorAll('.regions button')][5].click()"); g.wait_for_timeout(500); t=g.evaluate("document.querySelector('.cols').textContent"); ok(T+'hips list: womb, no prostate',('Womb' in t or '子宫' in t) and 'Prostate' not in t and '前列腺' not in t,t)
+        g.reload(); g.wait_for_function("window.__body&&__body.layers.skin",timeout=90000); g.wait_for_timeout(300); ok(T+'choice remembered',sig()==f)
+        g.evaluate("location.hash='#/move/squat'"); g.wait_for_timeout(5000); tr=g.evaluate("!!document.querySelector('.trainer.live')"); ok(T+'exercise figure runs',tr)
+        if tr:
+            box=g.evaluate("[...document.querySelectorAll('.trainer .sexes button')].map(b=>{const r=b.getBoundingClientRect(),q=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return b.contains(q)||r.top<0||r.bottom>innerHeight})"); ok(T+'exercise switch is not covered',len(box)==2 and all(box),box); n=len([q for q in reqs if q.endswith('models/skin.bin')]); g.evaluate("document.querySelector('.trainer .sexes button[data-sex=m]').click()"); g.wait_for_timeout(5000); ok(T+'exercise figure swaps',len([q for q in reqs if q.endswith('models/skin.bin')])>n and g.evaluate("!!document.querySelector('.trainer.live canvas')"))
+        ok(T+'no errors',not er and not bad,(er[:3],bad[:3])); c.close()
+    b.close()
+print('RESULT',sum(R),'of',len(R))

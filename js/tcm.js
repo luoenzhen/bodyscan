@@ -76,17 +76,21 @@ export function tcmMap({ root, stage, panel, body, capt, failed, refit, tools, p
       h('div.mers', { role: 'group', 'aria-label': _('Fourteen meridians', '十四经脉') }, MERIDIANS.map((x) => h('a', { href: `#/tcm/m/${x.id}` }, h('i', { style: `background:${x.c}` }), L(x.n)))), phone() ? h('div.rowbar', rows.mers, rows.for) : null,
       h('p.now', _('This hour in the old clock: ', '当前时辰：'), h('a', { href: `#/tcm/m/${now.id}` }, L(now.n))), h('h2.small', _('Points often used for', '常见不适常用穴')), chosen));
   }
+  const aimAt = () => {
+    const w = pins?.where?.[p[0]], [x, y, z] = (w || p[3]).slice(0, 3).map((q) => q / 1e4), n = w ? w.slice(3) : p[4], side = Math.abs(x) > 0.19, small = side && y < 0.87 || y < 0.12 || y > 1.5; let yaw = Math.atan2(n[0], n[2]); if (Math.abs(n[1]) > 75) yaw = z < -0.02 ? Math.PI - 0.4 : 0.4; body.aim({ yaw, pitch: n[1] > 60 ? 0.55 : n[1] < -60 ? -0.55 : 0.04, y, x, z: z * 0.5, fit: small ? 0.36 : 0.52 });
+  };
   refit();
   if (body) {
     paint();
-    (Pins ??= import('./meridians.js')).then(async ({ Meridians }) => { pins ??= new Meridians(body, cv); pins.cv = cv; pins.stars = new Set([...STARTERS, ...Object.keys(KNOWN).filter((_x, i) => i % 3 === 0)]); await pins.ready; if (api.live) paint(); }).catch((e) => console.error(e));
-    if (p) { const [x, y, z] = p[3].map((q) => q / 1e4), n = p[4], side = Math.abs(x) > 0.19, small = side && y < 0.87 || y < 0.12 || y > 1.5; let yaw = Math.atan2(n[0], n[2]); if (Math.abs(n[1]) > 75) yaw = z < -0.02 ? Math.PI - 0.4 : 0.4; body.aim({ yaw, pitch: n[1] > 60 ? 0.55 : n[1] < -60 ? -0.55 : 0.04, y, x, z: z * 0.5, fit: small ? 0.36 : 0.52 }); }
+    (Pins ??= import('./meridians.js')).then(async ({ Meridians }) => { pins ??= new Meridians(body, cv); pins.cv = cv; pins.setSex(store.sex); pins.stars = new Set([...STARTERS, ...Object.keys(KNOWN).filter((_x, i) => i % 3 === 0)]); await pins.ready; if (api.live) { paint(); if (p && pins.where) aimAt(); } }).catch((e) => console.error(e));
+    if (p) aimAt();
     else { const back = m && ['BL', 'GV', 'SI', 'TE'].includes(m.id), sideOn = m && ['GB'].includes(m.id); body.aim({ yaw: back ? Math.PI - 0.35 : sideOn ? 1.2 : m ? 0.4 : 0.42 }); }
   }
   const api = {
     live: true, title,
     frame: (mv) => pins?.labels(mv),
     pick: (q) => { const t = q && pins?.at(...q); if (t) go(`/tcm/p/${t.code}`); },
+    sex: () => { pins?.setSex(store.sex).then(() => { if (!api.live) return; paint(); if (p) aimAt(); }); },
     hover: (q) => { const t = q && pins?.at(...q); stage.classList.toggle('can', !!t); capt(t ? pName(code.get(t.code)) : null); },
     close: () => { api.live = false; pins?.show(false); capt(null); },
   };

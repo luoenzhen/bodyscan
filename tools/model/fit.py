@@ -47,7 +47,7 @@ crown2=sku[:,1].max()+.0065; back2=sku[:,2].min()-.0065; wid2=sku[sku[:,1]>C[1]+
 scl_l,scl_r=A['Sclera.l'],A['Sclera.r']; e1=((scl_l.min(0)+scl_l.max(0))/2+(scl_r.min(0)+scl_r.max(0))/2)/2
 ky=(crown2-e1[1])/(crown-e0[1]); kz=(e1[2]-back2)/(e0[2]-back); kx=1.07; ky=ky*.985; print('head scale',kx,ky,kz)
 Hs=np.diag([kx,ky,kz]); T['head']=(Hs,e1-Hs@e0)
-import warp_face; print('skull half width',wid2); V=warp_face.warp(V,Hs,e1-Hs@e0,b_,crown2,A['Mandible'][:,1].min()-.0045,np.array(warp_face.LM['ears']),None)
+import warp_face; print('skull half width',wid2); from faces import warp as _fw,PUSH as _pu; _t0=e1-Hs@e0; _X,_,_=_fw(V@Hs.T+_t0,'m',b_,crown2,A['Mandible'][:,1].min()-.0045,push=_pu['m']); import os as _os; _X=_X+(np.load('raw/f/fit_m.npz')['d'] if _os.path.exists('raw/f/fit_m.npz') and not _os.environ.get('NOFIT') else 0); V=(_X-_t0)@np.linalg.inv(Hs).T
 for S,SS in(('l','.L'),('r','.R')):
     a,b,c=G_[SS],hd('lowerarm01'+SS),hd('wrist'+SS); ax=np.cross(b-a,c-b); ax/=np.linalg.norm(ax); ax2=N['Eax'+S]; 
     sg=1 if S=='l' else -1

@@ -1,5 +1,5 @@
 // Move cards, routines, the workout builder and the guided player.
-import { h, put, L, _, other, icon, store, save, toast, go, saveButton, share } from './core.js';
+import { h, put, L, _, other, icon, store, save, toast, go, saveButton, share, sexSwitch } from './core.js';
 import { MOVES, ROUTINES } from './data/moves.js';
 import { MUSCLES } from './data/muscles.js';
 import { EXTRA } from './data/moves3d.js';
@@ -23,13 +23,15 @@ const has = (id) => !!(MOVES[id]?.fig || EXTRA[id]?.p);
 const still = (id) => (has(id) ? h('img', { src: `moves/${id}.webp`, alt: '', loading: 'lazy', width: 320, height: 240 }) : icon('move'));
 function live(id) {
   if (!has(id)) return null;
-  const T = canTrain() ? trainer() : null, m = MOVES[id], box = h('div.trainer', still(id));
+  let T = canTrain() ? trainer() : null; const m = MOVES[id], box = h('div.trainer', still(id));
   if (!T) return box;
   const play = h('button', { type: 'button', onclick: () => { T.playing = !T.playing; draw(); } }), slow = h('button', { type: 'button', onclick: () => { T.speed = T.speed === 1 ? 0.5 : 1; draw(); } }, '½×');
   const draw = () => { play.replaceChildren(icon(T.playing ? 'pause' : 'play')); play.setAttribute('aria-label', T.playing ? _('Pause', '暂停') : _('Play', '播放')); slow.setAttribute('aria-pressed', String(T.speed !== 1)); slow.setAttribute('aria-label', _('Half speed', '半速')); };
   const turn = (d, i, t) => h('button', { type: 'button', 'aria-label': t, onclick: () => T.turn(d) }, icon(i));
-  box.append(h('div.tr-ctl', play, slow, turn(-0.6, 'turnl', _('Turn left', '向左转')), turn(0.6, 'turnr', _('Turn right', '向右转'))), h('span.tr-key', h('i'), _('Working muscles', '发力肌肉')));
-  box.start = () => { T.on = draw; T.mount(box, { ...m, id }); draw(); };
+  box.append(h('div.tr-ctl', play, slow, turn(-0.6, 'turnl', _('Turn left', '向左转')), turn(0.6, 'turnr', _('Turn right', '向右转'))), sexSwitch('.tg'), h('span.tr-key', h('i'), _('Working muscles', '发力肌肉')));
+  const other_ = () => { if (!box.isConnected) return removeEventListener('bs:sex', other_); if (box.classList.contains('live')) { box.classList.remove('live'); box.start(); } };
+  addEventListener('bs:sex', other_);
+  box.start = () => { T = trainer(); T.on = draw; T.mount(box, { ...m, id }); draw(); };
   return box;
 }
 const whenShown = (box) => { if (!box?.start) return box; const io = new IntersectionObserver(([x]) => { if (x.isIntersecting) { io.disconnect(); box.start(); } }); io.observe(box); return box; };

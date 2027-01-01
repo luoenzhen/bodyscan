@@ -43,6 +43,9 @@ W_=np.interp(P[:,1],ys,_W); Z_=np.interp(P[:,1],ys,_Z); q_=np.clip((P[:,2]+.03)/
 # temples and skull: no ridge between forehead and side
 _sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); sk_=np.clip((hw-.4)*4,0,1)*(1-np.clip(ear*2,0,1)*(P[:,1]<1.602))*np.maximum(_sm(.040,.056,np.abs(P[:,0])),_sm(1.635,1.655,P[:,1]))*_sm(1.555,1.585,P[:,1]); vol0=np.abs(P[:,0]).max()
 for _ in range(70): P=P-(.5*sk_)[:,None]*(Ln@P); P=P+(.51*sk_)[:,None]*(Ln@P)*.92
+np.savez('raw/Pneck0.npz',P=P,Q2=Q2,ear=ear)
+import neck as _nk; CLAV=[[.0146,1.3987,.0324],[.0241,1.4039,.0397],[.0379,1.4042,.0385],[.055,1.4091,.033],[.069,1.4062,.0257],[.0825,1.4086,.012],[.0968,1.4129,-.0084],[.1119,1.4153,-.0322],[.1273,1.4174,-.0374],[.1415,1.4164,-.0405]]
+P=_nk.sculpt(P,Q2,ear,A['Mandible'][:,1].min()-.0045,(1.405,.060),.0575,CLAV,True)
 # ---- landmarks on the final surface ----
 near=lambda p:P[((P-p)**2).sum(1).argmin()]
 def track(p0):  # a point given on the unposed mesh, found on the final one
@@ -61,7 +64,7 @@ def shorts(p):
     d=np.minimum(waist-y,y-hem); return np.where(np.abs(x)<.205,d,-1.)
 arm=sum(Wt[bv][:,i] for i,g in enumerate(gs) if g[:2] in('ha','l1','l2','ua') or re.match(r'f\d',g)); arm=np.concatenate([arm,np.zeros(len(P)-len(arm))]); 
 _e=np.concatenate([Q[:,[0,1]],Q[:,[1,2]],Q[:,[2,3]],Q[:,[3,0]]]); _u=np.unique(np.sort(_e,1),axis=0); arm[len(Y):len(Y)+len(_u)]=arm[_u].mean(1); arm[len(Y)+len(_u):]=arm[Q].mean(1)
-sd_=np.where(arm<.3,shorts(P),-1); P=P+nn*(np.clip(sd_/.006,0,1)*.0022)[:,None]; nn=nrm(P)
+sd_=np.where(arm<.3,shorts(P),-1); P=P+nn*(np.clip(sd_/.006,0,1)*.0)[:,None]; nn=nrm(P)
 def hairline(q):
     t_=np.arctan2(np.abs(q[:,0]),q[:,2]-.005); return np.interp(t_,[0,.5,.8,1.05,1.3,1.55,1.8,2.2,3.2],[1.659,1.657,1.648,1.637,1.606,1.6,1.59,1.535,1.5])
 _ear=sum(np.exp(-(((P[:,0]-s_*.079)/.014)**2+((P[:,1]-1.573)/.036)**2+((P[:,2]+.006)/.026)**2)) for s_ in (1,-1)); _h=np.where(hw>.35,np.clip((P[:,1]-hairline(P)+.001)/.016,0,1),0)*(1-np.clip(_ear*2.2,0,1)); _h=_h*0
@@ -155,7 +158,7 @@ mixc([150,98,82],np.clip(rim,0,1)*.42); mixc([232,188,176],nail*.86); mixc([244,
 # shorts
 sdp=np.where(arm_<.3,shorts(p),-1); cl=sm(-.0011,.0013,sdp); wb=cl*(1-sm(.024,.0252,np.where(p[:,1]>.88,sdp,1))); hemb=cl*np.where(p[:,1]<.86,(1-sm(.013,.0142,sdp)),0)
 knit=noise(np.c_[p[:,0],p[:,1]*.35,p[:,2]],2300)-.5; cloth=np.array([18,104,92.])+(knit*15+m2*13)[:,None]; cloth=np.where((wb>.5)[:,None],np.array([236,240,234.])+(noise(np.c_[p[:,0]*.1,p[:,1],p[:,2]*.1],2600)-.5)[:,None]*22,cloth); stripe=sm(.0105,.0092,np.abs(p[:,2]+.012+.05*(.86-p[:,1])))*(np.abs(nr[:,0])>.35)*(wb<.5); cloth=cloth*(1-stripe[:,None])+np.array([238,241,236.])*stripe[:,None]; cloth-=(np.exp(-((sdp-.0245)/.0007)**2)*(p[:,1]>.88)+np.exp(-((sdp-.0136)/.0006)**2)*(p[:,1]<.86))[:,None]*16
-col=col*(1-cl[:,None])+cloth*cl[:,None]
+cl=cl*0; col=col*(1-cl[:,None])+cloth*cl[:,None]
 mat=np.full(len(p),255.); mat=np.where(nail>.4,236,mat); mat=np.where(lip>.5,236,mat); mat=mat-(mat-205)*np.clip(hd_*1.1,0,1); mat=mat-(mat-215)*np.clip(br*1.2,0,1); mat=np.where(cl>.5,160,mat)
 '''
 exec(PAINT)
@@ -184,7 +187,7 @@ for k in range(K):
     d=rng.normal(size=P.shape); d/=np.linalg.norm(d,axis=1,keepdims=True); d=d+nn*1.02; d/=np.linalg.norm(d,axis=1,keepdims=True)
     o=P+nn*8e-4; loc,ir,_=tm2.ray.intersects_location(o,d,multiple_hits=False); h=np.zeros(len(P)); h[ir]=1-np.clip(np.linalg.norm(loc-o[ir],axis=1)/.22,0,1); occ+=h
 ao=1-occ/K
-key=np.stack([TT.ravel(),tU.ravel()],1); u,inv=np.unique(key,axis=0,return_inverse=True); T_=inv.reshape(-1,3)
+np.savez('raw/Pm.npz',P=P,TT=TT,tU=tU,U2=U2,hw=hw,ear=ear,eL=eL,Q2=Q2); key=np.stack([TT.ravel(),tU.ravel()],1); u,inv=np.unique(key,axis=0,return_inverse=True); T_=inv.reshape(-1,3)
 # drop what sits deep inside the mouth and sockets
 np.savez('raw/skin3.npz',v=P[u[:,0]].astype(np.float32),n=nn[u[:,0]].astype(np.float32),uv=U2[u[:,1]].astype(np.float32),ao=ao[u[:,0]].astype(np.float32),t=T_.astype(np.uint32))
 eq=F[np.isin(G,['helper-l-eye','helper-r-eye'])]; ev=np.unique(eq); im2=-np.ones(len(V),int); im2[ev]=np.arange(len(ev)); _rad=_R; _ic=trimesh.creation.icosphere(subdivisions=3,radius=1.); _k=_ic.vertices[:,2]>-.35; _f=_ic.faces[_k[_ic.faces].all(1)]

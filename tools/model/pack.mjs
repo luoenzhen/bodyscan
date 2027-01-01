@@ -1,5 +1,6 @@
 import fs from 'fs'; import { MeshoptEncoder as E } from 'meshoptimizer'; await E.ready;
-const idx=JSON.parse(fs.readFileSync('raw/packed.json')), raw=fs.readFileSync('raw/packed.bin'); fs.mkdirSync('../bodyscan/models',{recursive:true});
+const SRC=process.env.SRC||'raw', OUTD=process.env.OUTD||'../bodyscan/models'; fs.mkdirSync(OUTD,{recursive:true});
+const idx=JSON.parse(fs.readFileSync(SRC+'/packed.json')), raw=fs.readFileSync(SRC+'/packed.bin'); fs.mkdirSync('../bodyscan/models',{recursive:true});
 const lo=[-0.36,-0.01,-0.16], ext=1.82, S=65535/ext; let sum=0;
 for (const [layer,groups] of Object.entries(idx)) {
   if (layer==='vessel'||layer==='nerve') continue; // written by tree2.py
@@ -13,8 +14,8 @@ for (const [layer,groups] of Object.entries(idx)) {
       const q=new Uint16Array(uniq*4); const ao=new Float32Array(raw.buffer.slice(raw.byteOffset+fo+vc*4,raw.byteOffset+fo+vc*8)), ex=new Float32Array(raw.buffer.slice(raw.byteOffset+fo+vc*8,raw.byteOffset+fo+vc*20));
       const q2=new Uint16Array(uniq*4), uv=layer==='skin';
       if(layer==='skin'&&g==='skin'){ // rig: bone indices + weights + muscle region, in the packed vertex order
-        const src=fs.readFileSync('raw/rigw.bin'), bi=new Uint8Array(uniq*4), bw=new Uint8Array(uniq*4), rg=new Uint8Array(uniq*4); for(let i=0;i<vc;i++){const r=remap[i]; if(r===0xffffffff)continue; for(let k=0;k<4;k++){bi[4*r+k]=src[12*i+k];bw[4*r+k]=src[12*i+4+k];rg[4*r+k]=src[12*i+8+k];}}
-        const H=JSON.parse(fs.readFileSync('raw/rig.json')); const e=[bi,bw,rg].map(a=>Buffer.from(E.encodeGltfBuffer(a,uniq,4,'ATTRIBUTES'))); H.n=uniq; H.len=e.map(x=>x.length); let h=Buffer.from(JSON.stringify(H)); h=Buffer.concat([h,Buffer.alloc((4-h.length%4)%4,32)]); const l4=Buffer.alloc(4); l4.writeUInt32LE(h.length); const pads=e.flatMap(x=>[x,Buffer.alloc((4-x.length%4)%4)]); fs.writeFileSync('../bodyscan/models/rig.bin',Buffer.concat([l4,h,...pads])); }
+        const src=fs.readFileSync(SRC+'/rigw.bin'), bi=new Uint8Array(uniq*4), bw=new Uint8Array(uniq*4), rg=new Uint8Array(uniq*4); for(let i=0;i<vc;i++){const r=remap[i]; if(r===0xffffffff)continue; for(let k=0;k<4;k++){bi[4*r+k]=src[12*i+k];bw[4*r+k]=src[12*i+4+k];rg[4*r+k]=src[12*i+8+k];}}
+        const H=JSON.parse(fs.readFileSync(SRC+'/rig.json')); const e=[bi,bw,rg].map(a=>Buffer.from(E.encodeGltfBuffer(a,uniq,4,'ATTRIBUTES'))); H.n=uniq; H.len=e.map(x=>x.length); let h=Buffer.from(JSON.stringify(H)); h=Buffer.concat([h,Buffer.alloc((4-h.length%4)%4,32)]); const l4=Buffer.alloc(4); l4.writeUInt32LE(h.length); const pads=e.flatMap(x=>[x,Buffer.alloc((4-x.length%4)%4)]); fs.writeFileSync(OUTD+'/rig.bin',Buffer.concat([l4,h,...pads])); }
       for(let i=0;i<vc;i++) if(remap[i]!==0xffffffff){ q[4*remap[i]+3]=(fl[i]?32768:0)+Math.round(ao[i]*255)*8; for(let k=0;k<3;k++) q2[4*remap[i]+k]=Math.max(0,Math.min(65535,Math.round(uv?ex[3*i+k]*65535:(ex[3*i+k]-lo[k])*S))); }
       if(wide) for(const x of q2) ext2.push(x); const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
       for(let i=0;i<vc;i++){const r=remap[i]; if(r===0xffffffff)continue; for(let k=0;k<3;k++){const x=v[3*i+k]; q[4*r+k]=Math.round((x-lo[k])*S); mn[k]=Math.min(mn[k],x); mx[k]=Math.max(mx[k],x);}}
@@ -27,6 +28,6 @@ for (const [layer,groups] of Object.entries(idx)) {
     head.groups[g]={...xo,v:base,i:tri.length,vo:put(Buffer.from(vb)),vl:vb.length,io:put(Buffer.from(ib)),il:ib.length,s:names};
   }
   const h=Buffer.from(JSON.stringify(head)); const hp=Buffer.concat([h,Buffer.alloc((4-(h.length)%4)%4,32)]); const l=Buffer.alloc(4); l.writeUInt32LE(hp.length);
-  const all=Buffer.concat([l,hp,...chunks]); fs.writeFileSync(`../bodyscan/models/${layer}.bin`,all); sum+=all.length; console.log(layer,(all.length/1e3|0)+'KB');
+  const all=Buffer.concat([l,hp,...chunks]); fs.writeFileSync(`${OUTD}/${layer}.bin`,all); sum+=all.length; console.log(layer,(all.length/1e3|0)+'KB');
 }
 console.log('total',(sum/1e6).toFixed(2)+'MB');

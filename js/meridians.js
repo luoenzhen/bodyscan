@@ -1,5 +1,6 @@
 // Meridian lines, point beads and their labels, drawn over the 3D body.
 import * as T from '../vendor/three-lite.js';
+import { store } from './core.js';
 import { POINTS } from './data/points.js';
 import { MERIDIANS, KNOWN } from './data/tcm.js';
 
@@ -29,8 +30,16 @@ export class Meridians {
   constructor(body, canvas) {
     this.body = body; this.cv = canvas; this.cx = canvas.getContext('2d'); this.group = new T.Group(); this.group.visible = false; body.add(this.group);
     this.pts = []; this.line = null; this.point = null; this.zh = true; this.stars = new Set();
-    for (const p of POINTS) { const m = merOf(p[0]), n = new V(...p[4]).divideScalar(100).normalize(), at = new V(...p[3]).divideScalar(1e4).addScaledVector(n, 0.0006), one = centre(m) || Math.abs(at.x) < 0.0008; for (const s of one ? [1] : [1, -1]) this.pts.push({ code: p[0], m, zh: p[1], py: p[2], s, at: new V(at.x * s, at.y, at.z), n: new V(n.x * s, n.y, n.z) }); }
-    this.ready = fetch(new URL('../models/meridians.json', import.meta.url)).then((r) => { if (!r.ok) throw new Error('meridians ' + r.status); return r.json(); }).then((d) => { this.#build(d); this.#paint(); body.poke(); });
+    this.setSex(store.sex);
+  }
+  // Points and lines for the body on the stage.
+  setSex(v) {
+    if (this.sex === v) return this.ready; this.sex = v; const f = v === 'f';
+    return (this.ready = fetch(new URL(`../models/${f ? 'f/' : ''}meridians.json`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('meridians ' + r.status); return r.json(); }).then((d) => {
+      if (this.sex !== v) return this.ready; this.where = f ? d.pts : null; this.pts = [];
+      for (const p of POINTS) { const [x, y, z, a, b, c] = this.where?.[p[0]] || [...p[3], ...p[4]], m = merOf(p[0]), n = new V(a, b, c).divideScalar(100).normalize(), at = new V(x, y, z).divideScalar(1e4).addScaledVector(n, 0.0006), one = centre(m) || Math.abs(at.x) < 0.0008; for (const s of one ? [1] : [1, -1]) this.pts.push({ code: p[0], m, zh: p[1], py: p[2], s, at: new V(at.x * s, at.y, at.z), n: new V(n.x * s, n.y, n.z) }); }
+      for (const o of [...this.group.children]) { this.group.remove(o); o.geometry.dispose(); } this.#build(f ? d.lines : d); this.#paint(); this.body.poke();
+    }));
   }
   #build(d) {
     this.mesh = {};

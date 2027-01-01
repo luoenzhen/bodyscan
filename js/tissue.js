@@ -14,11 +14,12 @@ float fade(float w, float f){ return 1. - smoothstep(.28, .95, w * f); }
 float sH, sR, sC, sAO; vec3 sN;
 float capd(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
 // The opening in the skin: chest and belly, neck, and a strip down each limb. Mirrored left to right.
+uniform vec4 uOc[4]; uniform vec2 uOw;
 float opening(vec3 p){ vec2 q = vec2(abs(p.x), p.y); float wv = .0035*sin(p.y*46.) + .0025*sin(p.y*91.+1.);
-  vec2 c = q - vec2(0.,1.155); float hw = mix(.098,.128, smoothstep(1.02,1.30,p.y)) - .055*smoothstep(1.30,1.40,p.y) - .035*smoothstep(1.0,.90,p.y); float d = max(q.x-hw, abs(c.y)-.225);
+  vec2 c = q - vec2(0.,1.155); float hw = mix(uOw.x,uOw.y, smoothstep(1.02,1.24,p.y)) - .055*smoothstep(1.30,1.40,p.y) - .035*smoothstep(1.0,.90,p.y); float d = max(q.x-hw, abs(c.y)-.225);
   d = min(d, max(q.x-.024, abs(p.y-1.42)-.045));
-  d = min(d, min(capd(q,vec2(0.1614,1.3098),vec2(0.2050,1.1154))-.0125, capd(q,vec2(0.2130,1.0914),vec2(0.2620,0.8630))-.0125));
-  d = min(d, min(capd(q,vec2(0.0589,0.6444),vec2(0.0655,0.5099))-.016, capd(q,vec2(0.0735,0.3449),vec2(0.0685,0.1360))-.0125));
+  d = min(d, min(capd(q,uOc[0].xy,uOc[0].zw)-.0125, capd(q,uOc[1].xy,uOc[1].zw)-.0125));
+  d = min(d, min(capd(q,uOc[2].xy,uOc[2].zw)-.016, capd(q,uOc[3].xy,uOc[3].zw)-.0125));
   return d + wv*.55; }`;
 const BUMP = /* glsl */`
 { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); float lim = .55 * length(px); float hx = clamp(dFdx(sH), -lim, lim), hy = clamp(dFdy(sH), -lim, lim);
@@ -60,7 +61,7 @@ const SURF = {
     float thin = mix(.34,1.,smoothstep(.15,.95,vThin)) * (uO.y > .5 ? .62 : 1.); diffuseColor.rgb = c*thin; sE *= thin; sH = n*.00012; sR = .34; sC = .7;`,
   skin: /* glsl */`
     vec4 tx = texture2D(tSkin, vec2(vX.x, vX.y)); vec2 fu = vec2((vP.x+.09)/.18, (vP.y-1.48)/.22);
-    vec4 ft = texture2D(tFace, clamp(fu, 0., 1.)); float fw = smoothstep(.30,.62, vF) * smoothstep(0.,.05,fu.x) * smoothstep(1.,.95,fu.x) * smoothstep(0.,.05,fu.y) * smoothstep(1.,.95,fu.y) * smoothstep(.02,.04,vP.z); tx = mix(tx, ft, fw);
+    vec4 ft = texture2D(tFace, clamp(fu, 0., 1.)); float fw = smoothstep(.30,.62, vF) * smoothstep(0.,.05,fu.x) * smoothstep(1.,.95,fu.x) * smoothstep(0.,.05,fu.y) * smoothstep(1.,.95,fu.y) * smoothstep(.02,.04,vP.z + uMouth.w); tx = mix(tx, ft, fw);
     float mk = tx.a, w = length(fwidth(vP)); sD = 0.;
     float cloth = 1.-smoothstep(.66,.72,mk), hair = (1.-cloth)*(1.-smoothstep(.80,.97,mk)), nail = smoothstep(.90,.915,mk)*(1.-smoothstep(.935,.95,mk));
     float p1 = vn(vP*1250.), p2 = vn(vP*2600.+3.), p3 = fb(vP*330.)-.5; float a1 = fade(w,1250.), a2 = fade(w,2600.);
@@ -84,6 +85,7 @@ const SURF = {
 };
 // cells per metre, cell darkness, vessels, mottling scale | mottling amount, fine bump, cell bump, vessel scale
 const ORG = {
+  uterus: ['#c4626a', [0, 0, .5, 46], [.4, .0004, 0, 130], '#a24a56'], breasts: ['#e2b27e', [260, .22, .1, 60], [.45, .0004, .0004, 160], '#d08a78'], prostate: ['#b8735c', [420, .16, .15, 70], [.4, .0003, .0003, 180], '#945244'], testes: ['#d9b9a4', [0, 0, .4, 60], [.35, .0003, 0, 160], '#b98a7a'],
   heart: ['#b02c22', [0, 0, .5, 38], [.5, .0006, 0, 85], '#d9a24a'], lungs: ['#dd8d8a', [92, .34, .10, 30], [.45, .0004, .0005, 110], '#a8686c'], liver: ['#8a3626', [620, .16, 0, 34], [.4, .0002, .0001, 60], '#4c1a14'],
   stomach: ['#d9806a', [0, 0, .62, 30], [.45, .0005, 0, 95], '#b25e50'], brain: ['#cfa094', [0, 0, .55, 70], [.35, .0003, 0, 150], '#b77f76'], kidneys: ['#98301f', [0, 0, .25, 45], [.45, .0002, 0, 110], '#5c1c16'], spleen: ['#5e2230', [0, 0, 0, 50], [.5, .0002, 0, 60], '#43141f'],
   pancreas: ['#e0ac4e', [230, .34, .3, 50], [.4, .0004, .0008, 160], '#c07e4c'], smallbowel: ['#e08a7c', [0, 0, .75, 36], [.4, .0004, 0, 130], '#b8655a'], largebowel: ['#c96a55', [0, 0, .6, 32], [.45, .0005, 0, 110], '#96503f'], gallbladder: ['#4f9a3a', [0, 0, .3, 60], [.5, .0002, 0, 160], '#2f5528'],
@@ -96,7 +98,17 @@ const CLAY = /* glsl */`
 vec3 clayRamp(float v){ vec3 a = vec3(.0030,.0070,.052), b = vec3(.0085,.050,.180), c = vec3(.046,.208,.455), d = vec3(.180,.402,.655), e = vec3(.40,.62,.82);
   return v < .22 ? mix(a,b,v/.22) : v < .5 ? mix(b,c,(v-.22)/.28) : v < .8 ? mix(c,d,(v-.5)/.3) : mix(d,e,clamp((v-.8)/.3,0.,1.)); }`;
 export const TONES = [[1.04, 1.03, 1.02], [.86, .755, .675], [.60, .46, .365], [.36, .25, .195]];
-const shared = { uTime: { value: 0 }, uPx: { value: 0.0006 }, uDoll: { value: 0 }, uClay: { value: 1 }, uLight: { value: 0 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uEye: { value: [new T.Vector3(0.03395, 1.59309, 0.06821), new T.Vector3(-0.03395, 1.59309, 0.06821)] } };
+const shared = { uTime: { value: 0 }, uPx: { value: 0.0006 }, uDoll: { value: 0 }, uClay: { value: 1 }, uLight: { value: 0 }, uWork: { value: 1 }, uOpen: { value: 0 }, uTone: { value: new T.Vector3(.86, .755, .675) }, uBand: { value: new T.Vector2(0, 0) }, tSkin: { value: null }, tFace: { value: null }, uOc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uOw: { value: new T.Vector2() }, uMouth: { value: new T.Vector4() }, uEye: { value: [new T.Vector3(0.03263, 1.59771, 0.06810), new T.Vector3(-0.03263, 1.59771, 0.06810)] } };
+// What differs between the two bodies in the shading: eyes, the line of the mouth, and where the opened body is cut.
+const SEX = {
+  m: { eye: shared.uEye.value.map((v) => v.clone()), mouth: [1.5329, 0.078, 0, 0], w: [0.098, 0.128], c: [[0.1614, 1.3098, 0.2050, 1.1154], [0.2130, 1.0914, 0.2620, 0.8630], [0.0589, 0.6444, 0.0655, 0.5099], [0.0735, 0.3449, 0.0685, 0.1360]] },
+  f: { eye: [1, -1].map((s) => new T.Vector3(s * 0.03102, 1.59712, 0.03855)), mouth: [1.5345, 0.045, 0.1, 0.03], w: [0.094, 0.158], c: [[0.1557, 1.2951, 0.1861, 1.1040], [0.1877, 1.0895, 0.2449, 0.8797], [0.0600, 0.6300, 0.0560, 0.5000], [0.0560, 0.3526, 0.0480, 0.1515]] },
+};
+export let sex = 'm';
+export function setSex(v) {
+  sex = v === 'f' ? 'f' : 'm'; const k = SEX[sex]; shared.uEye.value.forEach((e, i) => e.copy(k.eye[i])); shared.uMouth.value.fromArray(k.mouth); shared.uOw.value.fromArray(k.w); shared.uOc.value.forEach((e, i) => e.fromArray(k.c[i]));
+}
+setSex('m');
 export const setLight = (on) => { shared.uLight.value = on ? 1 : 0; };
 export const setOpen = (on) => { shared.uOpen.value = on ? 1 : 0; };
 export const setClock = (t) => { shared.uTime.value = t; };
@@ -112,7 +124,8 @@ const image = async (name, aniso) => {
   const t = new T.Texture(img || await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(blob); }));
   t.flipY = !img; t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = aniso; t.needsUpdate = true; return t;
 };
-export async function loadSkin(aniso) { [shared.tSkin.value, shared.tFace.value] = await Promise.all([image('skin', aniso), image('face', aniso)]); }
+const maps = {};
+export async function loadSkin(aniso) { const k = sex, e = k === 'f' ? '-f' : '', m = await (maps[k] ??= Promise.all([image('skin' + e, aniso), image('face' + e, aniso)]).catch((x) => { delete maps[k]; throw x; })); if (k === sex) [shared.tSkin.value, shared.tFace.value] = m; }
 export const colorOf = (layer, g) => (layer === 'organ' ? ORG[g]?.[0] || '#c77766' : layer === 'vessel' ? (/vein/.test(g) ? '#2f74d8' : '#dc2a1e') : { muscle: '#b04434', bone: '#e0cda4', nerve: '#e8a823', skin: '#ffffff' }[layer]);
 
 export function tissue(layer, g, clip) {
@@ -122,12 +135,12 @@ export function tissue(layer, g, clip) {
   m.clippingPlanes = clip.planes; m.clipIntersection = clip.outer; m.clipShadows = true;
   const u = { uMix: { value: 0 }, uTo: { value: new T.Color() }, uCol2: { value: new T.Color(o[3]) }, uO: { value: new T.Vector4(...(kind === 'tube' ? [/vein/.test(g) ? 1 : layer === 'nerve' ? 2 : 0, /^fine/.test(g) ? 1 : 0, 0, 0] : kind === 'bone' ? [g === 'joints' || g === 'discs' ? 1 : 0, 0, 0, 0] : o[1])) }, uQ: { value: new T.Vector4(...o[2]) }, uLift: { value: 0 }, ...shared };
   m.userData.u = u; m.userData.kind = kind;
-  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; uniform float uClay; uniform float uLight; float sD; uniform vec3 uTone; uniform vec2 uBand; float sS; float sKeep = 0.; float sCloth = 0.;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; uniform float uClay; uniform float uLight; uniform vec3 uTone; float vA2; float sKeep = 0.; float sCloth = 0.;' : kind === 'tube' ? 'uniform float uTime; varying float vThin; vec3 sE;' : '';
+  const extra = kind === 'skin' ? 'uniform sampler2D tSkin; uniform sampler2D tFace; varying float vF; varying float vW; uniform float uOpen; uniform float uWork; uniform float uDoll; uniform float uClay; uniform float uLight; float sD; uniform vec3 uTone; uniform vec2 uBand; uniform vec4 uMouth; float sS; float sKeep = 0.; float sCloth = 0.;' : kind === 'eye' ? 'uniform vec3 uEye[2]; uniform float uDoll; uniform float uClay; uniform float uLight; uniform vec3 uTone; float vA2; float sKeep = 0.; float sCloth = 0.;' : kind === 'tube' ? 'uniform float uTime; varying float vThin; vec3 sE;' : '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aX; attribute vec2 aA; varying vec3 vP; varying vec3 vX; varying vec2 vA;${kind === 'skin' ? ' varying float vF; varying float vW; attribute float aW;' : kind === 'tube' ? ' varying float vThin; uniform float uPx; uniform vec4 uO;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vX = aX; vA = aA;${kind === 'skin' ? ' vF = normal.z; vW = aW;' : kind === 'tube' ? ' { float need = uPx * length(cameraPosition - (modelMatrix*vec4(position,1.))  .xyz) * (uO.y > .5 ? .40 : .60), rr = max(aX.y, need); transformed += normal*(rr-aX.y); vThin = aX.y/rr; }' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + extra + (kind === 'skin' || kind === 'eye' ? CLAY : ''))
-      .replace('#include <color_fragment>', `#include <color_fragment>\nsH = 0.; sR = .5; sC = .5; { ${SURF[kind]} }\n sAO = ${kind === 'eye' ? '.8' : 'vA.y'}; ${kind === 'skin' ? 'if (vP.z > .078 && abs(vP.x) < .027) sAO *= 1. - .85*exp(-pow((vP.y - 1.5154 - .055*abs(vP.x))/.0011, 2.)) * smoothstep(.027,.022,abs(vP.x));' : ''} diffuseColor.rgb = mix(diffuseColor.rgb, uTo * (.82 + .3*sH*1500.), uMix);`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nsH = 0.; sR = .5; sC = .5; { ${SURF[kind]} }\n sAO = ${kind === 'eye' ? '.8' : 'vA.y'}; ${kind === 'skin' ? 'if (vP.z > uMouth.y && abs(vP.x) < .027) sAO *= 1. - .85*exp(-pow((vP.y - uMouth.x - uMouth.z*abs(vP.x))/.0011, 2.)) * smoothstep(.027,.022,abs(vP.x));' : ''} diffuseColor.rgb = mix(diffuseColor.rgb, uTo * (.82 + .3*sH*1500.), uMix);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(sR, .62, uMix*.7), .08, 1.);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = clamp(sC*(1.-uMix*.6), 0., 1.);')
@@ -170,6 +183,6 @@ export function studio(renderer) {
 
 const cd = (x, y, a, b) => { const px = x - a[0], py = y - a[1], bx = b[0] - a[0], by = b[1] - a[1], k = Math.min(1, Math.max(0, (px * bx + py * by) / (bx * bx + by * by))); return Math.hypot(px - bx * k, py - by * k); };
 export const isOpen = (p, n) => {
-  if (p.z < -0.045 || n < -0.15) return false; const x = Math.abs(p.x), y = p.y;
-  return (Math.abs(y - 1.155) < 0.22 && x < 0.112) || (Math.abs(y - 1.42) < 0.045 && x < 0.024) || cd(x, y, [0.1614,1.3098], [0.2050,1.1154]) < 0.013 || cd(x, y, [0.2130,1.0914], [0.2620,0.8630]) < 0.013 || cd(x, y, [0.0589,0.6444], [0.0655,0.5099]) < 0.016 || cd(x, y, [0.0735,0.3449], [0.0685,0.1360]) < 0.013;
+  if (p.z < -0.045 || n < -0.15) return false; const x = Math.abs(p.x), y = p.y, k = SEX[sex], R = [0.013, 0.013, 0.016, 0.013];
+  return (Math.abs(y - 1.155) < 0.22 && x < (k.w[0] + k.w[1]) / 2) || (Math.abs(y - 1.42) < 0.045 && x < 0.024) || k.c.some((c, i) => cd(x, y, [c[0], c[1]], [c[2], c[3]]) < R[i]);
 };

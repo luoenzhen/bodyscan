@@ -11,6 +11,8 @@
 
 Changes made: vessels and nerves reduced to centre lines and redrawn as tubes; vessels extended with rule-made fine branches (nerves are not); structures grouped, simplified and recoloured; muscle fibre directions and shading baked in; the MakeHuman mesh posed and fitted over the anatomy; skin painted from scratch; face shaped for Bodyscan.
 
+Female body (`models/f/`): the skin is MakeHuman's female form (CC0) on the same mesh, posed and shaped for Bodyscan. The atlas describes a man; his bones, muscles, organs, vessels and nerves were warped smoothly to fit a lean female body and the lower pelvis was widened. The uterus, ovaries, uterine tubes, vagina and breast tissue were modelled for Bodyscan from the proportions in Gray's Anatomy. Acupoints were carried over point by point (tools/model/fem.py, fbuild.py, fexport.py, forgans.py, fpoints.py).
+
 Attachments, nerves, sizes and other anatomical facts in js/data/gray-muscles.js and js/data/gray-body.js are reworded from Gray's Anatomy of the Human Body, 20th US edition (1918, public domain), read at https://theodora.com/anatomy/index.html and put into present-day terms. No text or plates from later editions are used.
 
 Head: the sides of the skull and the soft tissue over them were brought in by 6 mm on every layer alike; the face shape was solved from measured proportions (tools/model/solve_face.py, warp_face.py).
